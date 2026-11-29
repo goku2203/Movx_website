@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CineVerse — Stream & Download 4K Movies</title>
+    
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            950: '#07090e',
+                            900: '#0d111a',
+                            800: '#161c2c',
+                            accent: '#e50914',
+                            gold: '#f59e0b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .hero-gradient {
+            background: linear-gradient(90deg, rgba(7,9,14,0.98) 0%, rgba(7,9,14,0.82) 45%, rgba(7,9,14,0.15) 100%),
+                        linear-gradient(0deg, rgba(7,9,14,1) 0%, rgba(7,9,14,0) 35%);
+        }
+        html:not(.dark) .hero-gradient {
+            background: linear-gradient(90deg, rgba(248,250,252,0.98) 0%, rgba(248,250,252,0.85) 45%, rgba(248,250,252,0.2) 100%),
+                        linear-gradient(0deg, rgba(248,250,252,1) 0%, rgba(248,250,252,0) 35%);
+        }
+        @media (max-width: 768px) {
+            .hero-gradient {
+                background: linear-gradient(0deg, rgba(7,9,14,1) 12%, rgba(7,9,14,0.85) 55%, rgba(7,9,14,0.25) 100%);
+            }
+            html:not(.dark) .hero-gradient {
+                background: linear-gradient(0deg, rgba(248,250,252,1) 12%, rgba(248,250,252,0.85) 55%, rgba(248,250,252,0.25) 100%);
+            }
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton-shimmer {
+            background: linear-gradient(90deg, rgba(148,163,184,0.12) 25%, rgba(148,163,184,0.28) 50%, rgba(148,163,184,0.12) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite linear;
+        }
+        @keyframes fadeUpIn {
+            from { opacity: 0; transform: translateY(14px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .movie-card-animate {
+            animation: fadeUpIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        #topProgressBar {
+            transition: width 0.35s ease, opacity 0.35s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-brand-950 text-slate-900 dark:text-white font-sans antialiased selection:bg-brand-accent selection:text-white overflow-x-hidden pb-20 md:pb-0 transition-colors duration-300">
+
+    <!-- Smooth Top Loading Bar -->
+    <div id="topProgressBar" class="fixed top-0 left-0 h-1 bg-gradient-to-r from-brand-accent via-orange-500 to-amber-400 z-50 w-0 opacity-0 pointer-events-none"></div>
+
+    <!-- Top Glassmorphic Navigation Bar -->
+    <header id="navbar" class="fixed top-0 inset-x-0 z-40 transition-all duration-300 bg-gradient-to-b from-slate-50/95 dark:from-brand-950/95 to-transparent">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-8">
+                <a href="#" onclick="resetFilters()" class="flex items-center gap-2.5 group">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-accent to-orange-500 flex items-center justify-center shadow-lg shadow-brand-accent/30 group-hover:scale-105 transition-transform">
+                        <i class="fa-solid fa-film text-white text-lg"></i>
+                    </div>
+                    <span class="font-display font-extrabold text-xl sm:text-2xl tracking-tight">
+                        <span id="brandFirst">Cine</span><span id="brandAccent" class="text-brand-accent">Verse</span>
+                    </span>
+                </a>
+
+                <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-gray-300">
+                    <button id="navHomeLabel" onclick="filterByCategory('All')" class="nav-link text-slate-900 dark:text-white font-semibold hover:text-brand-accent transition">Home</button>
+                    <button id="navCatLabel" onclick="scrollToCategories()" class="nav-link hover:text-slate-900 dark:hover:text-white transition">Categories</button>
+                    <button onclick="toggleDownloadsDrawer()" class="nav-link hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5">
+                        <span id="navDownloadsLabel">Downloads</span>
+                        <span id="downloads-badge" class="bg-emerald-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">1</span>
+                    </button>
+                    <button onclick="toggleWatchlistDrawer()" class="nav-link hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5">
+                        <span id="navMyListLabel">My List</span>
+                        <span id="watchlist-badge" class="bg-brand-accent text-white text-xs font-bold px-2 py-0.5 rounded-full">2</span>
+                    </button>
+                </nav>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-400 text-xs sm:text-sm"></i>
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        placeholder="Search movies..." 
+                        class="w-28 sm:w-52 md:w-64 bg-slate-200/80 dark:bg-white/10 backdrop-blur-md border border-slate-300/60 dark:border-white/15 focus:border-brand-accent focus:bg-white dark:focus:bg-brand-900/90 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-gray-400 rounded-full pl-8 sm:pl-9 pr-3 sm:pr-4 py-2 outline-none transition-all"
+                    >
+                </div>
+
+                <button 
+                    onclick="openBrandCustomizer()" 
+                    title="Test Website Name & Labels"
+                    aria-label="Test Website Name"
+                    class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 border border-slate-300/60 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-gray-200 transition shadow-sm shrink-0"
+                >
+                    <i class="fa-solid fa-pen-to-square text-xs sm:text-sm"></i>
+                </button>
+
+                <button 
+                    id="themeToggleBtn" 
+                    onclick="toggleTheme()" 
+                    aria-label="Toggle Dark or Light Mode"
+                    class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 border border-slate-300/60 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-amber-400 transition shadow-sm shrink-0"
+                >
+                    <i id="themeIcon" class="fa-solid fa-sun text-sm"></i>
+                </button>
+
+                <button onclick="syncFromTelegramAPI(true)" title="Sync Telegram DB Channel" class="flex items-center gap-1.5 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-600 dark:text-sky-400 rounded-full px-3 py-1.5 text-xs font-semibold transition">
+                    <i id="tgSyncIcon" class="fa-brands fa-telegram text-sm"></i>
+                    <span id="tgSyncLabel" class="hidden sm:inline">Live Sync</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Featured Cinematic Hero Spotlight -->
+    <section class="relative min-h-[82vh] md:min-h-[88vh] flex items-end md:items-center pt-24 pb-12">
+        <div class="absolute inset-0 z-0">
+            <img 
+                id="heroBackdrop"
+                src="https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1920&q=80" 
+                onerror="this.src='https://placehold.co/1920x1080/0d111a/ffffff?text=Featured+Premiere'"
+                alt="Featured Movie Backdrop" 
+                class="w-full h-full object-cover object-center transition-all duration-700"
+            >
+            <div class="absolute inset-0 hero-gradient"></div>
+        </div>
+
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+            <div class="max-w-2xl space-y-5">
+                <div class="flex flex-wrap items-center gap-2.5 text-xs font-semibold tracking-wider uppercase">
+                    <span class="bg-brand-accent text-white px-3 py-1 rounded-full shadow-md shadow-brand-accent/40 flex items-center gap-1.5">
+                        <i class="fa-solid fa-fire"></i> <span id="heroTrendingBadgeText">#1 Trending</span>
+                    </span>
+                    <span class="bg-slate-900/10 dark:bg-white/15 backdrop-blur-md text-amber-500 dark:text-amber-400 px-3 py-1 rounded-full flex items-center gap-1">
+                        <i class="fa-solid fa-star"></i> <span id="heroRating">9.2</span> IMDb
+                    </span>
+                    <span id="heroYear" class="bg-slate-900/10 dark:bg-white/10 backdrop-blur-md text-slate-800 dark:text-gray-200 px-3 py-1 rounded-full">2026</span>
+                    <span class="bg-emerald-500/15 backdrop-blur-md text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 px-3 py-1 rounded-full flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-down text-[10px]"></i> <span id="heroDownloadsCount">0</span> Downloads
+                    </span>
+                </div>
+
+                <h1 id="heroTitle" class="font-display font-extrabold text-4xl sm:text-5xl md:text-6xl tracking-tight leading-tight text-slate-900 dark:text-white drop-shadow-sm">
+                    ECLIPSE OF ORION
+                </h1>
+
+                <p id="heroMeta" class="text-sm font-medium text-slate-700 dark:text-gray-300 flex items-center gap-2">
+                    <span>Sci-Fi</span> • <span>Action</span> • <span>Adventure</span> • <span>2h 28m</span>
+                </p>
+
+                <p id="heroDesc" class="text-slate-600 dark:text-gray-300 text-sm sm:text-base leading-relaxed line-clamp-3">
+                    When a rogue singularity threatens the outer colonies of Saturn, a disgraced quantum pilot must lead an impossible expedition through uncharted wormholes to save humanity's last refuge.
+                </p>
+
+                <div class="pt-2 flex flex-wrap items-center gap-3 sm:gap-4">
+                    <button id="heroWatchBtn" onclick="openMovieModal(moviesData[0].id)" class="flex items-center gap-2 bg-brand-accent hover:bg-red-700 text-white font-semibold px-5 sm:px-7 py-3.5 rounded-xl shadow-lg shadow-brand-accent/35 transition transform hover:-translate-y-0.5 active:scale-95 text-sm sm:text-base">
+                        <i class="fa-solid fa-play"></i>
+                        <span id="heroWatchBtnText">Watch Preview</span>
+                    </button>
+                    <button id="heroDownloadBtn" onclick="openDownloadModal(moviesData[0].id)" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 sm:px-6 py-3.5 rounded-xl shadow-lg shadow-emerald-600/25 transition active:scale-95 text-sm sm:text-base">
+                        <i class="fa-solid fa-download"></i>
+                        <span id="heroDownloadBtnText">Download Now</span>
+                    </button>
+                    <button id="heroWatchlistBtn" onclick="toggleWatchlist(moviesData[0].id)" class="flex items-center gap-2 bg-slate-900/10 dark:bg-white/15 hover:bg-slate-900/20 dark:hover:bg-white/25 backdrop-blur-md border border-slate-900/15 dark:border-white/20 text-slate-900 dark:text-white font-semibold px-5 py-3.5 rounded-xl transition active:scale-95 text-sm sm:text-base">
+                        <i class="fa-solid fa-plus"></i>
+                        <span id="heroWatchlistBtnText">My List</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-12 -mt-4 relative z-20">
+        <section id="categoriesSection" aria-label="Genre Filters" class="scroll-mt-24 flex items-center justify-between flex-wrap gap-4 border-b border-slate-200 dark:border-white/10 pb-5">
+            <div id="genreFilters" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 w-full sm:w-auto">
+                <button onclick="filterByCategory('All')" data-genre="All" class="genre-pill active bg-brand-accent text-white px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition shadow-md shadow-brand-accent/25">
+                    All Movies
+                </button>
+                <button onclick="filterByCategory('Action')" data-genre="Action" class="genre-pill bg-slate-200/80 dark:bg-brand-800/80 hover:bg-slate-300 dark:hover:bg-brand-800 text-slate-700 dark:text-gray-300 px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap border border-slate-300/60 dark:border-white/10 transition">
+                    Action
+                </button>
+                <button onclick="filterByCategory('Sci-Fi')" data-genre="Sci-Fi" class="genre-pill bg-slate-200/80 dark:bg-brand-800/80 hover:bg-slate-300 dark:hover:bg-brand-800 text-slate-700 dark:text-gray-300 px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap border border-slate-300/60 dark:border-white/10 transition">
+                    Sci-Fi
+                </button>
+                <button onclick="filterByCategory('Thriller')" data-genre="Thriller" class="genre-pill bg-slate-200/80 dark:bg-brand-800/80 hover:bg-slate-300 dark:hover:bg-brand-800 text-slate-700 dark:text-gray-300 px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap border border-slate-300/60 dark:border-white/10 transition">
+                    Thriller
+                </button>
+                <button onclick="filterByCategory('Drama')" data-genre="Drama" class="genre-pill bg-slate-200/80 dark:bg-brand-800/80 hover:bg-slate-300 dark:hover:bg-brand-800 text-slate-700 dark:text-gray-300 px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap border border-slate-300/60 dark:border-white/10 transition">
+                    Drama
+                </button>
+                <button onclick="filterByCategory('Animation')" data-genre="Animation" class="genre-pill bg-slate-200/80 dark:bg-brand-800/80 hover:bg-slate-300 dark:hover:bg-brand-800 text-slate-700 dark:text-gray-300 px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap border border-slate-300/60 dark:border-white/10 transition">
+                    Animation
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-gray-400">
+                <label for="sortSelect" class="hidden sm:inline">Sort by:</label>
+                <select id="sortSelect" onchange="renderMovies()" class="bg-white dark:bg-brand-900 border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-sm rounded-xl px-3.5 py-2 outline-none focus:border-brand-accent">
+                    <option value="trending">Latest / Trending</option>
+                    <option value="downloads">Most Downloaded</option>
+                    <option value="rating">Top Rated (IMDb)</option>
+                    <option value="newest">Release Year</option>
+                </select>
+            </div>
+        </section>
+
+        <section>
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h2 id="sectionHeading" class="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">Latest & Trending Movies</h2>
+                    <p id="resultsCount" class="text-sm text-slate-500 dark:text-gray-400 mt-1">Loading curated titles...</p>
+                </div>
+            </div>
+
+            <div id="skeletonGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6"></div>
+
+            <div id="moviesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6"></div>
+
+            <div id="loadMoreContainer" class="hidden text-center pt-10">
+                <button onclick="loadNextBatch()" class="bg-slate-200 dark:bg-brand-800 hover:bg-brand-accent hover:text-white text-slate-800 dark:text-gray-200 font-semibold text-sm px-6 py-3 rounded-xl border border-slate-300 dark:border-white/10 transition shadow-sm">
+                    <i class="fa-solid fa-angles-down mr-1.5"></i> Load More Movies
+                </button>
+            </div>
+            <div id="scrollSentinel" class="h-4 w-full"></div>
+
+            <div id="emptyState" class="hidden text-center py-16 bg-white dark:bg-brand-900/50 rounded-3xl border border-slate-200 dark:border-white/10">
+                <div class="w-16 h-16 rounded-full bg-slate-100 dark:bg-white/5 flex items-center justify-center mx-auto mb-4 text-slate-400 text-2xl">
+                    <i class="fa-solid fa-film"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 dark:text-white">No movies found</h3>
+                <p class="text-slate-500 dark:text-gray-400 text-sm mt-1 max-w-md mx-auto">We couldn't find any movies matching your search or filter. Try clearing filters to explore all titles.</p>
+                <button onclick="resetFilters()" class="mt-5 bg-brand-accent hover:bg-red-700 text-white text-sm font-semibold px-6 py-2.5 rounded-xl transition">
+                    Reset Filters
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Fixed Mobile/Tablet Bottom Navigation Bar -->
+    <nav aria-label="Bottom Navigation" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-brand-900/95 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 shadow-2xl">
+        <div class="grid grid-cols-4 h-16 max-w-lg mx-auto">
+            <button onclick="setActiveBottomNav('home'); resetFilters(); window.scrollTo({top: 0, behavior: 'smooth'});" data-nav="home" class="bottom-nav-btn flex flex-col items-center justify-center gap-1 text-brand-accent transition">
+                <i class="fa-solid fa-house text-base"></i>
+                <span class="text-[11px] font-semibold">Home</span>
+            </button>
+            <button onclick="setActiveBottomNav('categories'); scrollToCategories();" data-nav="categories" class="bottom-nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-gray-400 hover:text-brand-accent transition">
+                <i class="fa-solid fa-layer-group text-base"></i>
+                <span class="text-[11px] font-medium">Categories</span>
+            </button>
+            <button onclick="setActiveBottomNav('downloads'); toggleDownloadsDrawer();" data-nav="downloads" class="bottom-nav-btn relative flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-gray-400 hover:text-brand-accent transition">
+                <div class="relative">
+                    <i class="fa-solid fa-download text-base"></i>
+                    <span id="mobile-downloads-badge" class="absolute -top-1.5 -right-2.5 bg-emerald-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">1</span>
+                </div>
+                <span class="text-[11px] font-medium">Downloads</span>
+            </button>
+            <button onclick="setActiveBottomNav('mylist'); toggleWatchlistDrawer();" data-nav="mylist" class="bottom-nav-btn relative flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-gray-400 hover:text-brand-accent transition">
+                <div class="relative">
+                    <i class="fa-solid fa-bookmark text-base"></i>
+                    <span id="mobile-watchlist-badge" class="absolute -top-1.5 -right-2.5 bg-brand-accent text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">2</span>
+                </div>
+                <span class="text-[11px] font-medium">My List</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Movie Details Modal -->
+    <div id="movieModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="relative w-full max-w-3xl bg-white dark:bg-brand-900 border border-slate-200 dark:border-white/15 rounded-3xl overflow-hidden shadow-2xl">
+            <button onclick="closeMovieModal()" class="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-brand-accent text-white flex items-center justify-center transition" aria-label="Close modal">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="relative aspect-video bg-black overflow-hidden">
+                <img id="modalBanner" src="" alt="Movie Banner" class="w-full h-full object-cover opacity-70">
+                <div class="absolute inset-0 bg-gradient-to-t from-white dark:from-brand-900 via-transparent to-black/40"></div>
+                
+                <div id="trailerOverlay" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6">
+                    <button onclick="playSimulatedTrailer()" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-brand-accent hover:bg-red-600 text-white flex items-center justify-center shadow-2xl shadow-brand-accent/50 transition transform hover:scale-110">
+                        <i class="fa-solid fa-play text-2xl ml-1"></i>
+                    </button>
+                    <span class="mt-3 text-xs font-semibold uppercase tracking-widest text-white/90 bg-black/50 px-3 py-1 rounded-full backdrop-blur-sm">
+                        Play Official 4K Trailer
+                    </span>
+                </div>
+
+                <div id="trailerPlayingState" class="hidden absolute inset-0 bg-black/90 flex-col items-center justify-center p-6 text-center">
+                    <div class="w-12 h-12 border-4 border-brand-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+                    <p id="playingTitleText" class="font-display font-bold text-lg text-white">Streaming Official Trailer in 4K HDR...</p>
+                    <p class="text-xs text-gray-400 mt-1">Dolby Atmos Audio Enabled</p>
+                    <button onclick="stopSimulatedTrailer()" class="mt-5 text-xs bg-white/15 hover:bg-white/25 px-4 py-2 rounded-full text-white transition">
+                        Stop Preview
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-6 sm:p-8 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2.5 text-xs font-semibold mb-1.5">
+                            <span class="text-amber-500 dark:text-amber-400 flex items-center gap-1"><i class="fa-solid fa-star"></i> <span id="modalRating">9.0</span></span>
+                            <span class="text-slate-400 dark:text-gray-500">•</span>
+                            <span id="modalYear" class="text-slate-600 dark:text-gray-300">2026</span>
+                            <span class="text-slate-400 dark:text-gray-500">•</span>
+                            <span id="modalDuration" class="text-slate-600 dark:text-gray-300">2h 15m</span>
+                            <span class="bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-gray-200 px-2 py-0.5 rounded text-[11px]" id="modalGenre">Sci-Fi</span>
+                            <span class="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded text-[11px] flex items-center gap-1">
+                                <i class="fa-solid fa-download text-[9px]"></i> <span id="modalDownloads">0</span>
+                            </span>
+                        </div>
+                        <h3 id="modalTitle" class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white">Movie Title</h3>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        <button id="modalDownloadBtn" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition shadow-md">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Download</span>
+                        </button>
+                        <button id="modalWatchlistBtn" class="flex items-center gap-2 bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 border border-slate-300/60 dark:border-white/15 text-slate-900 dark:text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>My List</span>
+                        </button>
+                    </div>
+                </div>
+
+                <p id="modalSynopsis" class="text-slate-600 dark:text-gray-300 text-sm sm:text-base leading-relaxed">Synopsis goes here.</p>
+
+                <div class="pt-2 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-gray-400">
+                    <div><span class="text-slate-400 dark:text-gray-500">Director:</span> <span id="modalDirector" class="text-slate-800 dark:text-gray-200 font-medium">Director Name</span></div>
+                    <div><span class="text-slate-400 dark:text-gray-500">Cast:</span> <span id="modalCast" class="text-slate-800 dark:text-gray-200 font-medium">Cast Members</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Download Quality Selection Modal -->
+    <div id="downloadModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="relative w-full max-w-md bg-white dark:bg-brand-900 border border-slate-200 dark:border-white/15 rounded-3xl p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
+                <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-down text-emerald-500"></i> Download Movie
+                </h3>
+                <button onclick="closeDownloadModal()" class="w-8 h-8 rounded-full bg-slate-200 dark:bg-white/10 hover:bg-brand-accent hover:text-white flex items-center justify-center text-slate-700 dark:text-white transition">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div>
+                <div class="flex items-center justify-between">
+                    <p id="downloadMovieTitle" class="font-bold text-base text-slate-900 dark:text-white">Movie Title</p>
+                    <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <i class="fa-solid fa-download text-[10px]"></i> <span id="downloadModalCount">0</span>
+                    </span>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Tap any quality — starts downloading directly in your browser:</p>
+            </div>
+
+            <div id="downloadOptionsContainer" class="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Live Website Name & Labels Customizer Modal -->
+    <div id="brandCustomizerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="relative w-full max-w-md bg-white dark:bg-brand-900 border border-slate-200 dark:border-white/15 rounded-3xl p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
+                <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles text-brand-accent"></i> Try Website Names
+                </h3>
+                <button onclick="closeBrandCustomizer()" class="w-8 h-8 rounded-full bg-slate-200 dark:bg-white/10 hover:bg-brand-accent hover:text-white flex items-center justify-center text-slate-700 dark:text-white transition">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-500 dark:text-gray-400">
+                Type panni live-aa unga website-la epdi irukku nu paarunga! Pudicha name-a <code>site_config.json</code>-la save pannikonga.
+            </p>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-gray-300 mb-1">First Word</label>
+                    <input id="cfgFirstInput" type="text" oninput="previewBrandLive()" class="w-full bg-slate-100 dark:bg-brand-800 border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-brand-accent">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-gray-300 mb-1">Accent Word (Red)</label>
+                    <input id="cfgAccentInput" type="text" oninput="previewBrandLive()" class="w-full bg-slate-100 dark:bg-brand-800 border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-brand-accent">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-gray-300 mb-1">Main Section Heading</label>
+                <input id="cfgHeadingInput" type="text" oninput="previewBrandLive()" class="w-full bg-slate-100 dark:bg-brand-800 border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-brand-accent">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-gray-300 mb-1">Hero Badge Text</label>
+                <input id="cfgBadgeInput" type="text" oninput="previewBrandLive()" class="w-full bg-slate-100 dark:bg-brand-800 border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-brand-accent">
+            </div>
+
+            <div>
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Quick Name Ideas</span>
+                <div class="flex flex-wrap gap-1.5">
+                    <button onclick="applyPresetName('Tamil','Flix')" class="text-xs bg-slate-100 dark:bg-brand-800 hover:bg-brand-accent hover:text-white px-2.5 py-1 rounded-lg transition">TamilFlix</button>
+                    <button onclick="applyPresetName('Stark','Movies')" class="text-xs bg-slate-100 dark:bg-brand-800 hover:bg-brand-accent hover:text-white px-2.5 py-1 rounded-lg transition">StarkMovies</button>
+                    <button onclick="applyPresetName('Mov','X')" class="text-xs bg-slate-100 dark:bg-brand-800 hover:bg-brand-accent hover:text-white px-2.5 py-1 rounded-lg transition">MovX</button>
+                    <button onclick="applyPresetName('Kollywood','Hub')" class="text-xs bg-slate-100 dark:bg-brand-800 hover:bg-brand-accent hover:text-white px-2.5 py-1 rounded-lg transition">KollywoodHub</button>
+                    <button onclick="applyPresetName('Cine','Pulse')" class="text-xs bg-slate-100 dark:bg-brand-800 hover:bg-brand-accent hover:text-white px-2.5 py-1 rounded-lg transition">CinePulse</button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-2">
+                <button onclick="copyConfigJson()" class="flex-1 bg-brand-accent hover:bg-red-700 text-white text-sm font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                    <i class="fa-regular fa-copy"></i> Copy site_config.json
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Offline Downloads Slide-Over Drawer -->
+    <div id="downloadsDrawer" class="fixed inset-0 z-50 hidden">
+        <div onclick="toggleDownloadsDrawer()" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white dark:bg-brand-900 border-l border-slate-200 dark:border-white/15 p-6 flex flex-col justify-between shadow-2xl">
+            <div>
+                <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
+                    <h3 class="font-display font-bold text-xl text-slate-900 dark:text-white flex items-center gap-2">
+                        <i class="fa-solid fa-download text-emerald-500"></i> Offline Downloads
+                    </h3>
+                    <button onclick="toggleDownloadsDrawer()" class="w-9 h-9 rounded-full bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 flex items-center justify-center text-slate-700 dark:text-white transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div id="downloadedItemsList" class="mt-5 space-y-3 max-h-[72vh] overflow-y-auto pr-1"></div>
+            </div>
+            <div class="pt-4 border-t border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-gray-400 text-center">
+                Direct high-speed downloads powered by Telegram Cloud.
+            </div>
+        </div>
+    </div>
+
+    <!-- Watchlist Slide-Over Drawer -->
+    <div id="watchlistDrawer" class="fixed inset-0 z-50 hidden">
+        <div onclick="toggleWatchlistDrawer()" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white dark:bg-brand-900 border-l border-slate-200 dark:border-white/15 p-6 flex flex-col justify-between shadow-2xl">
+            <div>
+                <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
+                    <h3 class="font-display font-bold text-xl text-slate-900 dark:text-white flex items-center gap-2">
+                        <i class="fa-solid fa-bookmark text-brand-accent"></i> My Watchlist
+                    </h3>
+                    <button onclick="toggleWatchlistDrawer()" class="w-9 h-9 rounded-full bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 flex items-center justify-center text-slate-700 dark:text-white transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div id="watchlistItems" class="mt-5 space-y-3 max-h-[72vh] overflow-y-auto pr-1"></div>
+            </div>
+            <div class="pt-4 border-t border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-gray-400 text-center">
+                Your saved movies stay synced across your session.
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 translate-y-24 opacity-0 pointer-events-none transition-all duration-300 bg-slate-900 dark:bg-brand-800 border border-white/15 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-sm font-medium">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toastMessage">Action completed</span>
+    </div>
+
+    <script>
+        const API_BASE = "https://movx-website.onrender.com";
+        const TELEGRAM_API_URL = `${API_BASE}/api/movies`;
+        const SITE_CONFIG_URL = `${API_BASE}/api/config`;
+
+        let SITE_CONFIG = {
+            siteNameFirst: "Cine",
+            siteNameAccent: "Verse",
+            pageTitle: "CineVerse — Stream & Download 4K Movies",
+            tagline: "Fast Direct 4K & HD Movie Downloads",
+            heroTrendingBadge: "#1 Trending",
+            heroWatchButton: "Watch Preview",
+            heroDownloadButton: "Download Now",
+            heroWatchlistButton: "My List",
+            sectionHeadingAll: "Latest & Trending Movies",
+            searchPlaceholder: "Search movies...",
+            navHome: "Home",
+            navCategories: "Categories",
+            navDownloads: "Downloads",
+            navMyList: "My List",
+            telegramSyncLabel: "Live Sync"
+        };
+
+        let moviesData = [
+            {
+                id: 1,
+                title: "Eclipse of Orion",
+                genre: "Sci-Fi",
+                year: 2026,
+                rating: 9.2,
+                duration: "2h 28m",
+                downloadCount: 1420,
+                trendingRank: 1,
+                poster: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80",
+                backdrop: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1400&q=80",
+                director: "Denis Vance",
+                cast: "Aiden Mercer, Clara Lin, Idris Cole",
+                synopsis: "When a rogue singularity threatens the outer colonies of Saturn, a disgraced quantum pilot must lead an impossible expedition through uncharted wormholes to save humanity's last refuge.",
+                files: [
+                    { quality: "4K Ultra HD", size: "4.8 GB", url: "#demo-download-4k" },
+                    { quality: "1080p Full HD", size: "2.1 GB", url: "#demo-download-1080p" },
+                    { quality: "720p HD", size: "950 MB", url: "#demo-download-720p" }
+                ]
+            }
+        ];
+
+        let activeGenre = 'All';
+        let searchQuery = '';
+        let watchlist = [1];
+        let downloads = [];
+        let selectedDownloadMovieId = null;
+        let filteredMoviesCache = [];
+        let renderedCount = 0;
+        const BATCH_SIZE = 30;
+
+        const moviesGrid = document.getElementById('moviesGrid');
+        const skeletonGrid = document.getElementById('skeletonGrid');
+        const loadMoreContainer = document.getElementById('loadMoreContainer');
+        const emptyState = document.getElementById('emptyState');
+        const searchInput = document.getElementById('searchInput');
+        const sortSelect = document.getElementById('sortSelect');
+        const sectionHeading = document.getElementById('sectionHeading');
+        const resultsCount = document.getElementById('resultsCount');
+
+        function formatDownloads(num) {
+            const n = Number(num) || 0;
+            if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+            if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+            return String(n);
+        }
+
+        function setProgress(pct) {
+            const bar = document.getElementById('topProgressBar');
+            if (!bar) return;
+            if (pct <= 0) {
+                bar.style.opacity = '0';
+                setTimeout(() => { bar.style.width = '0%'; }, 350);
+            } else {
+                bar.style.opacity = '1';
+                bar.style.width = pct + '%';
+            }
+        }
+
+        function showSkeletonLoader() {
+            skeletonGrid.classList.remove('hidden');
+            moviesGrid.classList.add('hidden');
+            skeletonGrid.innerHTML = Array.from({ length: 10 }).map(() => `
+                <div class="rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-white dark:bg-brand-900">
+                    <div class="aspect-[2/3] skeleton-shimmer"></div>
+                </div>
+            `).join('');
+        }
+
+        function hideSkeletonLoader() {
+            skeletonGrid.classList.add('hidden');
+            moviesGrid.classList.remove('hidden');
+        }
+
+        function applySiteConfig(cfg) {
+            SITE_CONFIG = { ...SITE_CONFIG, ...cfg };
+            document.title = SITE_CONFIG.pageTitle || `${SITE_CONFIG.siteNameFirst}${SITE_CONFIG.siteNameAccent}`;
+            document.getElementById('brandFirst').textContent = SITE_CONFIG.siteNameFirst;
+            document.getElementById('brandAccent').textContent = SITE_CONFIG.siteNameAccent;
+            document.getElementById('heroTrendingBadgeText').textContent = SITE_CONFIG.heroTrendingBadge;
+            document.getElementById('heroWatchBtnText').textContent = SITE_CONFIG.heroWatchButton;
+            document.getElementById('heroDownloadBtnText').textContent = SITE_CONFIG.heroDownloadButton;
+            document.getElementById('heroWatchlistBtnText').textContent = SITE_CONFIG.heroWatchlistButton;
+            document.getElementById('navHomeLabel').textContent = SITE_CONFIG.navHome;
+            document.getElementById('navCatLabel').textContent = SITE_CONFIG.navCategories;
+            document.getElementById('navDownloadsLabel').textContent = SITE_CONFIG.navDownloads;
+            document.getElementById('navMyListLabel').textContent = SITE_CONFIG.navMyList;
+            document.getElementById('tgSyncLabel').textContent = SITE_CONFIG.telegramSyncLabel;
+            document.getElementById('searchInput').placeholder = SITE_CONFIG.searchPlaceholder;
+            if (activeGenre === 'All') {
+                sectionHeading.textContent = SITE_CONFIG.sectionHeadingAll;
+            }
+        }
+
+        async function loadSiteConfig() {
+            try {
+                const res = await fetch(SITE_CONFIG_URL);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && Object.keys(data).length > 0) applySiteConfig(data);
+                }
+            } catch (e) {
+                applySiteConfig(SITE_CONFIG);
+            }
+        }
+
+        function openBrandCustomizer() {
+            document.getElementById('cfgFirstInput').value = SITE_CONFIG.siteNameFirst;
+            document.getElementById('cfgAccentInput').value = SITE_CONFIG.siteNameAccent;
+            document.getElementById('cfgHeadingInput').value = SITE_CONFIG.sectionHeadingAll;
+            document.getElementById('cfgBadgeInput').value = SITE_CONFIG.heroTrendingBadge;
+            const modal = document.getElementById('brandCustomizerModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeBrandCustomizer() {
+            const modal = document.getElementById('brandCustomizerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function previewBrandLive() {
+            const first = document.getElementById('cfgFirstInput').value || 'Cine';
+            const accent = document.getElementById('cfgAccentInput').value || 'Verse';
+            const heading = document.getElementById('cfgHeadingInput').value || 'Latest & Trending Movies';
+            const badge = document.getElementById('cfgBadgeInput').value || '#1 Trending';
+            applySiteConfig({
+                siteNameFirst: first,
+                siteNameAccent: accent,
+                pageTitle: `${first}${accent} — Stream & Download 4K Movies`,
+                sectionHeadingAll: heading,
+                heroTrendingBadge: badge
+            });
+        }
+
+        function applyPresetName(first, accent) {
+            document.getElementById('cfgFirstInput').value = first;
+            document.getElementById('cfgAccentInput').value = accent;
+            previewBrandLive();
+        }
+
+        function copyConfigJson() {
+            const jsonText = JSON.stringify(SITE_CONFIG, null, 2);
+            const ta = document.createElement('textarea');
+            ta.value = jsonText;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Copied! Paste into site_config.json on GitHub.');
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            showSkeletonLoader();
+            setProgress(35);
+
+            await Promise.all([
+                loadSiteConfig(),
+                syncFromTelegramAPI(false)
+            ]);
+
+            hideSkeletonLoader();
+            updateHeroSpotlight();
+            renderMovies();
+            updateWatchlistBadges();
+            updateDownloadsBadges();
+            setProgress(100);
+            setTimeout(() => setProgress(0), 400);
+
+            const sentinel = document.getElementById('scrollSentinel');
+            if ('IntersectionObserver' in window && sentinel) {
+                const observer = new IntersectionObserver((entries) => {
+                    if (entries[0].isIntersecting && renderedCount < filteredMoviesCache.length) {
+                        loadNextBatch();
+                    }
+                }, { rootMargin: '300px' });
+                observer.observe(sentinel);
+            }
+
+            setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    syncFromTelegramAPI(false, true);
+                }
+            }, 60000);
+
+            window.addEventListener('scroll', () => {
+                const navbar = document.getElementById('navbar');
+                if (window.scrollY > 40) {
+                    navbar.classList.add('bg-white/90', 'dark:bg-brand-950/90', 'backdrop-blur-xl', 'border-b', 'border-slate-200', 'dark:border-white/10', 'shadow-lg');
+                } else {
+                    navbar.classList.remove('bg-white/90', 'dark:bg-brand-950/90', 'backdrop-blur-xl', 'border-b', 'border-slate-200', 'dark:border-white/10', 'shadow-lg');
+                }
+            });
+
+            let searchTimer;
+            searchInput.addEventListener('input', (e) => {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => {
+                    searchQuery = e.target.value.trim().toLowerCase();
+                    renderMovies();
+                }, 140);
+            });
+        });
+
+        async function syncFromTelegramAPI(manualTrigger = false, silentBackground = false) {
+            if (!TELEGRAM_API_URL) return;
+            const syncIcon = document.getElementById('tgSyncIcon');
+            try {
+                if (manualTrigger) {
+                    setProgress(50);
+                    if (syncIcon) syncIcon.classList.add('animate-spin');
+                    showToast('Syncing latest movies from Telegram DB...');
+                }
+                const res = await fetch(TELEGRAM_API_URL);
+                if (res.ok) {
+                    const liveMovies = await res.json();
+                    if (Array.isArray(liveMovies) && liveMovies.length > 0) {
+                        const prevTopId = moviesData[0]?.id;
+                        const prevLen = moviesData.length;
+                        moviesData = liveMovies;
+                        if (!silentBackground || liveMovies.length !== prevLen || liveMovies[0]?.id !== prevTopId) {
+                            updateHeroSpotlight();
+                            renderMovies();
+                            if (silentBackground && liveMovies.length > prevLen) {
+                                showToast(`New movie added: "${liveMovies[0].title}"!`);
+                            }
+                        }
+                        if (manualTrigger) showToast(`Synced ${liveMovies.length} movies from Telegram!`);
+                    }
+                }
+            } catch (err) {
+                console.warn('Telegram API not reachable, using local catalog.', err);
+                if (manualTrigger) showToast('Could not reach Telegram API server.');
+            } finally {
+                if (manualTrigger) {
+                    if (syncIcon) syncIcon.classList.remove('animate-spin');
+                    setProgress(100);
+                    setTimeout(() => setProgress(0), 350);
+                }
+            }
+        }
+
+        function updateHeroSpotlight() {
+            const topMovie = moviesData[0];
+            if (!topMovie) return;
+            document.getElementById('heroBackdrop').src = topMovie.backdrop;
+            document.getElementById('heroTitle').textContent = topMovie.title.toUpperCase();
+            document.getElementById('heroRating').textContent = topMovie.rating;
+            document.getElementById('heroYear').textContent = topMovie.year;
+            document.getElementById('heroDownloadsCount').textContent = formatDownloads(topMovie.downloadCount || 0);
+            document.getElementById('heroMeta').innerHTML = `<span>${topMovie.genre}</span> • <span>${topMovie.duration}</span> • <span>${topMovie.languages || 'HD Direct'}</span>`;
+            document.getElementById('heroDesc').textContent = topMovie.synopsis;
+            document.getElementById('heroWatchBtn').onclick = () => openMovieModal(topMovie.id);
+            document.getElementById('heroDownloadBtn').onclick = () => openDownloadModal(topMovie.id);
+            document.getElementById('heroWatchlistBtn').onclick = () => toggleWatchlist(topMovie.id);
+        }
+
+        function toggleTheme() {
+            const htmlEl = document.documentElement;
+            const themeIcon = document.getElementById('themeIcon');
+            if (htmlEl.classList.contains('dark')) {
+                htmlEl.classList.remove('dark');
+                themeIcon.className = 'fa-solid fa-moon text-sm';
+                showToast('Switched to Light Mode');
+            } else {
+                htmlEl.classList.add('dark');
+                themeIcon.className = 'fa-solid fa-sun text-sm';
+                showToast('Switched to Dark Mode');
+            }
+        }
+
+        function scrollToCategories() {
+            const section = document.getElementById('categoriesSection');
+            if (section) section.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function setActiveBottomNav(navName) {
+            document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+                if (btn.dataset.nav === navName) {
+                    btn.classList.remove('text-slate-500', 'dark:text-gray-400');
+                    btn.classList.add('text-brand-accent');
+                } else {
+                    btn.classList.remove('text-brand-accent');
+                    btn.classList.add('text-slate-500', 'dark:text-gray-400');
+                }
+            });
+        }
+
+        function filterByCategory(genre) {
+            activeGenre = genre;
+            document.querySelectorAll('.genre-pill').forEach(btn => {
+                if (btn.dataset.genre === genre) {
+                    btn.className = 'genre-pill active bg-brand-accent text-white px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition shadow-md shadow-brand-accent/25';
+                } else {
+                    btn.className = 'genre-pill bg-slate-200/80 dark:bg-brand-800/80 hover:bg-slate-300 dark:hover:bg-brand-800 text-slate-700 dark:text-gray-300 px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap border border-slate-300/60 dark:border-white/10 transition';
+                }
+            });
+            sectionHeading.textContent = genre === 'All' ? SITE_CONFIG.sectionHeadingAll : `${genre} Movies`;
+            renderMovies();
+        }
+
+        function resetFilters() {
+            searchQuery = '';
+            searchInput.value = '';
+            sortSelect.value = 'trending';
+            filterByCategory('All');
+        }
+
+        function buildMovieCardHTML(movie) {
+            const isSaved = watchlist.includes(movie.id);
+            const isDownloaded = downloads.some(d => d.id === movie.id);
+            const dlCount = formatDownloads(movie.downloadCount || 0);
+            return `
+            <article class="movie-card-animate group relative bg-white dark:bg-brand-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 hover:border-brand-accent/60 shadow-lg hover:shadow-2xl hover:shadow-brand-accent/15 transition-all duration-300 flex flex-col">
+                <div onclick="openMovieModal(${movie.id})" class="relative aspect-[2/3] overflow-hidden cursor-pointer bg-slate-200 dark:bg-brand-800">
+                    <img 
+                        src="${movie.poster}" 
+                        onload="this.classList.remove('opacity-0')"
+                        onerror="this.src='https://placehold.co/400x600/161c2c/ffffff?text=${encodeURIComponent(movie.title)}'; this.classList.remove('opacity-0');"
+                        alt="${movie.title}" 
+                        loading="lazy"
+                        class="w-full h-full object-cover opacity-0 group-hover:scale-110 transition-all duration-500"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-brand-950 via-brand-950/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity"></div>
+                    
+                    <div class="absolute top-2.5 left-2.5 flex flex-col gap-1.5">
+                        <div class="bg-black/70 backdrop-blur-md border border-white/10 text-amber-400 text-[11px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 w-fit">
+                            <i class="fa-solid fa-star text-[9px]"></i> ${movie.rating}
+                        </div>
+                        <div title="Total Downloads" class="bg-black/65 backdrop-blur-md border border-emerald-400/25 text-emerald-400 text-[10px] font-semibold px-2 py-0.5 rounded-lg flex items-center gap-1 w-fit">
+                            <i class="fa-solid fa-download text-[9px]"></i> <span id="card-dl-${movie.id}">${dlCount}</span>
+                        </div>
+                    </div>
+
+                    <div class="absolute top-2.5 right-2.5 flex flex-col gap-2">
+                        <button onclick="event.stopPropagation(); toggleWatchlist(${movie.id})" aria-label="Toggle Watchlist" class="w-8 h-8 rounded-xl ${isSaved ? 'bg-brand-accent text-white' : 'bg-black/60 hover:bg-brand-accent text-white'} backdrop-blur-md border border-white/15 flex items-center justify-center transition shadow-md">
+                            <i class="fa-solid ${isSaved ? 'fa-check' : 'fa-plus'} text-xs"></i>
+                        </button>
+                        <button onclick="event.stopPropagation(); openDownloadModal(${movie.id})" aria-label="Download Movie" class="w-8 h-8 rounded-xl ${isDownloaded ? 'bg-emerald-600 text-white' : 'bg-black/60 hover:bg-emerald-600 text-white'} backdrop-blur-md border border-white/15 flex items-center justify-center transition shadow-md">
+                            <i class="fa-solid ${isDownloaded ? 'fa-circle-check' : 'fa-download'} text-xs"></i>
+                        </button>
+                    </div>
+
+                    <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+                        <div class="w-12 h-12 rounded-full bg-brand-accent text-white flex items-center justify-center shadow-xl shadow-brand-accent/50 transform scale-75 group-hover:scale-100 transition-transform">
+                            <i class="fa-solid fa-play ml-0.5"></i>
+                        </div>
+                    </div>
+
+                    <div class="absolute bottom-3 inset-x-3">
+                        <span class="inline-block text-[10px] font-semibold uppercase tracking-wider text-brand-accent bg-brand-accent/15 border border-brand-accent/30 px-2 py-0.5 rounded-md mb-1">
+                            ${movie.genre}
+                        </span>
+                        <h3 class="font-display font-bold text-sm sm:text-base text-white leading-snug line-clamp-1 group-hover:text-brand-accent transition-colors">
+                            ${movie.title}
+                        </h3>
+                        <div class="flex items-center justify-between text-[11px] text-gray-300 mt-0.5">
+                            <span>${movie.year}</span>
+                            <span>${movie.files ? movie.files.length + ' Files' : movie.duration}</span>
+                        </div>
+                    </div>
+                </div>
+            </article>
+            `;
+        }
+
+        function renderMovies() {
+            let filtered = moviesData.filter(movie => {
+                const matchesGenre = activeGenre === 'All' || movie.genre === activeGenre;
+                const matchesSearch = movie.title.toLowerCase().includes(searchQuery) || 
+                                      movie.genre.toLowerCase().includes(searchQuery) ||
+                                      (movie.director && movie.director.toLowerCase().includes(searchQuery));
+                return matchesGenre && matchesSearch;
+            });
+
+            const sortBy = sortSelect.value;
+            if (sortBy === 'rating') filtered.sort((a, b) => b.rating - a.rating);
+            else if (sortBy === 'newest') filtered.sort((a, b) => b.year - a.year);
+            else if (sortBy === 'downloads') filtered.sort((a, b) => (b.downloadCount || 0) - (a.downloadCount || 0));
+            else filtered.sort((a, b) => (b.id || 0) - (a.id || 0));
+
+            filteredMoviesCache = filtered;
+            renderedCount = 0;
+            moviesGrid.innerHTML = '';
+            resultsCount.textContent = `Showing ${filtered.length} ${filtered.length === 1 ? 'title' : 'titles'} ready to download`;
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                loadMoreContainer.classList.add('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+            loadNextBatch();
+        }
+
+        function loadNextBatch() {
+            const slice = filteredMoviesCache.slice(renderedCount, renderedCount + BATCH_SIZE);
+            if (slice.length === 0) return;
+            moviesGrid.insertAdjacentHTML('beforeend', slice.map(buildMovieCardHTML).join(''));
+            renderedCount += slice.length;
+            loadMoreContainer.classList.toggle('hidden', renderedCount >= filteredMoviesCache.length);
+        }
+
+        function openMovieModal(id) {
+            const movie = moviesData.find(m => m.id === id);
+            if (!movie) return;
+
+            document.getElementById('modalBanner').src = movie.backdrop;
+            document.getElementById('modalTitle').textContent = movie.title;
+            document.getElementById('modalRating').textContent = movie.rating;
+            document.getElementById('modalYear').textContent = movie.year;
+            document.getElementById('modalDuration').textContent = movie.duration;
+            document.getElementById('modalGenre').textContent = movie.genre;
+            document.getElementById('modalDownloads').textContent = formatDownloads(movie.downloadCount || 0);
+            document.getElementById('modalSynopsis').textContent = movie.synopsis;
+            document.getElementById('modalDirector').textContent = movie.director || 'CineVerse';
+            document.getElementById('modalCast').textContent = movie.cast || 'Featured Cast';
+            document.getElementById('playingTitleText').textContent = `Streaming "${movie.title}" Trailer in 4K HDR...`;
+
+            stopSimulatedTrailer();
+            document.getElementById('modalDownloadBtn').onclick = () => openDownloadModal(movie.id);
+
+            const modalWatchlistBtn = document.getElementById('modalWatchlistBtn');
+            const updateModalBtn = () => {
+                const isSaved = watchlist.includes(movie.id);
+                modalWatchlistBtn.innerHTML = isSaved 
+                    ? `<i class="fa-solid fa-check text-emerald-500"></i><span>In My List</span>`
+                    : `<i class="fa-solid fa-plus"></i><span>My List</span>`;
+            };
+            updateModalBtn();
+            modalWatchlistBtn.onclick = () => { toggleWatchlist(movie.id); updateModalBtn(); };
+
+            const modal = document.getElementById('movieModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeMovieModal() {
+            const modal = document.getElementById('movieModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.style.overflow = '';
+            stopSimulatedTrailer();
+        }
+
+        function playSimulatedTrailer() {
+            document.getElementById('trailerOverlay').classList.add('hidden');
+            const playingState = document.getElementById('trailerPlayingState');
+            playingState.classList.remove('hidden');
+            playingState.classList.add('flex');
+        }
+
+        function stopSimulatedTrailer() {
+            document.getElementById('trailerOverlay').classList.remove('hidden');
+            const playingState = document.getElementById('trailerPlayingState');
+            playingState.classList.add('hidden');
+            playingState.classList.remove('flex');
+        }
+
+        function openDownloadModal(id) {
+            const movie = moviesData.find(m => m.id === id);
+            if (!movie) return;
+            selectedDownloadMovieId = id;
+            document.getElementById('downloadMovieTitle').textContent = movie.title;
+            document.getElementById('downloadModalCount').textContent = formatDownloads(movie.downloadCount || 0);
+
+            const files = (movie.files && movie.files.length > 0) ? movie.files : [
+                { quality: "1080p Full HD", size: "2.1 GB", url: "#demo-download" }
+            ];
+
+            const container = document.getElementById('downloadOptionsContainer');
+            container.innerHTML = files.map(f => `
+                <button onclick="startDownload('${f.quality.replace(/'/g, "\\'")}', '${f.size.replace(/'/g, "\\'")}', '${f.url.replace(/'/g, "\\'")}')" class="w-full flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 hover:border-emerald-500 dark:hover:border-emerald-500 bg-slate-50 dark:bg-brand-800/70 transition text-left">
+                    <div>
+                        <span class="font-bold text-sm text-slate-900 dark:text-white">${f.quality}</span>
+                        <p class="text-[11px] text-slate-500 dark:text-gray-400">${f.language ? f.language + ' • ' : ''}Direct Browser Download</p>
+                    </div>
+                    <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg">${f.size}</span>
+                </button>
+            `).join('');
+
+            const modal = document.getElementById('downloadModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDownloadModal() {
+            const modal = document.getElementById('downloadModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function startDownload(quality, size, url) {
+            const movie = moviesData.find(m => m.id === selectedDownloadMovieId);
+            if (!movie) return;
+
+            closeDownloadModal();
+            showToast(`Starting download: "${movie.title}" (${quality})...`);
+
+            movie.downloadCount = (movie.downloadCount || 0) + 1;
+            const badgeEl = document.getElementById(`card-dl-${movie.id}`);
+            if (badgeEl) badgeEl.textContent = formatDownloads(movie.downloadCount);
+            if (moviesData[0] && moviesData[0].id === movie.id) {
+                document.getElementById('heroDownloadsCount').textContent = formatDownloads(movie.downloadCount);
+            }
+
+            if (url && !url.startsWith("#demo")) {
+                const a = document.createElement('a');
+                a.href = url;
+                a.setAttribute('download', `${movie.title} (${movie.year}) - ${quality}.mkv`);
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            } else if (API_BASE) {
+                fetch(`${API_BASE}/api/track-download/${movie.id}`, { method: 'POST' }).catch(() => {});
+            }
+
+            const existingIndex = downloads.findIndex(d => d.id === movie.id);
+            if (existingIndex > -1) downloads[existingIndex] = { id: movie.id, quality, size };
+            else downloads.push({ id: movie.id, quality, size });
+
+            updateDownloadsBadges();
+            renderDownloadsDrawer();
+        }
+
+        function removeDownload(id) {
+            const movie = moviesData.find(m => m.id === id);
+            downloads = downloads.filter(d => d.id !== id);
+            updateDownloadsBadges();
+            renderMovies();
+            renderDownloadsDrawer();
+            if (movie) showToast(`Deleted "${movie.title}" from Downloads`);
+        }
+
+        function updateDownloadsBadges() {
+            const count = downloads.length;
+            const desktopBadge = document.getElementById('downloads-badge');
+            const mobileBadge = document.getElementById('mobile-downloads-badge');
+            if (desktopBadge) desktopBadge.textContent = count;
+            if (mobileBadge) {
+                mobileBadge.textContent = count;
+                mobileBadge.classList.toggle('hidden', count === 0);
+                mobileBadge.classList.toggle('flex', count > 0);
+            }
+        }
+
+        function toggleDownloadsDrawer() {
+            const drawer = document.getElementById('downloadsDrawer');
+            const isHidden = drawer.classList.contains('hidden');
+            if (isHidden) {
+                renderDownloadsDrawer();
+                drawer.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+            } else {
+                drawer.classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+        }
+
+        function renderDownloadsDrawer() {
+            const container = document.getElementById('downloadedItemsList');
+            if (downloads.length === 0) {
+                container.innerHTML = `<div class="text-center py-12 text-slate-500 dark:text-gray-400"><i class="fa-solid fa-cloud-arrow-down text-3xl mb-3 opacity-50"></i><p class="text-sm font-medium text-slate-900 dark:text-white">No downloaded movies yet</p></div>`;
+                return;
+            }
+            container.innerHTML = downloads.map(item => {
+                const movie = moviesData.find(m => m.id === item.id);
+                if (!movie) return '';
+                return `<div class="flex items-center gap-3.5 bg-slate-100 dark:bg-brand-800/70 border border-slate-200 dark:border-white/10 p-2.5 rounded-2xl">
+                    <img src="${movie.poster}" onerror="this.src='https://placehold.co/100x150/161c2c/ffffff?text=Movie'" alt="${movie.title}" class="w-14 h-20 rounded-xl object-cover">
+                    <div class="flex-1 min-w-0">
+                        <h4 onclick="toggleDownloadsDrawer(); openMovieModal(${movie.id})" class="font-bold text-sm text-slate-900 dark:text-white truncate hover:text-brand-accent cursor-pointer">${movie.title}</h4>
+                        <p class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5"><i class="fa-solid fa-circle-check mr-1"></i>${item.quality}</p>
+                        <p class="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5">${item.size} • Telegram Direct</p>
+                    </div>
+                    <button onclick="removeDownload(${movie.id})" class="p-2 text-slate-400 hover:text-brand-accent transition"><i class="fa-solid fa-trash-can text-sm"></i></button>
+                </div>`;
+            }).join('');
+        }
+
+        function toggleWatchlist(id) {
+            const movie = moviesData.find(m => m.id === id);
+            if (!movie) return;
+            const index = watchlist.indexOf(id);
+            if (index > -1) { watchlist.splice(index, 1); showToast(`Removed "${movie.title}" from My List`); }
+            else { watchlist.push(id); showToast(`Added "${movie.title}" to My List`); }
+            updateWatchlistBadges();
+            renderMovies();
+            renderWatchlistDrawer();
+        }
+
+        function updateWatchlistBadges() {
+            const count = watchlist.length;
+            const desktopBadge = document.getElementById('watchlist-badge');
+            const mobileBadge = document.getElementById('mobile-watchlist-badge');
+            if (desktopBadge) desktopBadge.textContent = count;
+            if (mobileBadge) {
+                mobileBadge.textContent = count;
+                mobileBadge.classList.toggle('hidden', count === 0);
+                mobileBadge.classList.toggle('flex', count > 0);
+            }
+        }
+
+        function toggleWatchlistDrawer() {
+            const drawer = document.getElementById('watchlistDrawer');
+            const isHidden = drawer.classList.contains('hidden');
+            if (isHidden) {
+                renderWatchlistDrawer();
+                drawer.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+            } else {
+                drawer.classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+        }
+
+        function renderWatchlistDrawer() {
+            const container = document.getElementById('watchlistItems');
+            if (watchlist.length === 0) {
+                container.innerHTML = `<div class="text-center py-12 text-slate-500 dark:text-gray-400"><i class="fa-regular fa-bookmark text-3xl mb-3 opacity-50"></i><p class="text-sm font-medium text-slate-900 dark:text-white">Your watchlist is empty</p></div>`;
+                return;
+            }
+            container.innerHTML = watchlist.map(id => {
+                const movie = moviesData.find(m => m.id === id);
+                if (!movie) return '';
+                return `<div class="flex items-center gap-3.5 bg-slate-100 dark:bg-brand-800/70 border border-slate-200 dark:border-white/10 p-2.5 rounded-2xl">
+                    <img src="${movie.poster}" onerror="this.src='https://placehold.co/100x150/161c2c/ffffff?text=Movie'" alt="${movie.title}" class="w-14 h-20 rounded-xl object-cover">
+                    <div class="flex-1 min-w-0">
+                        <h4 onclick="toggleWatchlistDrawer(); openMovieModal(${movie.id})" class="font-bold text-sm text-slate-900 dark:text-white truncate hover:text-brand-accent cursor-pointer">${movie.title}</h4>
+                        <p class="text-xs text-slate-500 dark:text-gray-400 mt-0.5">${movie.genre} • ${movie.year}</p>
+                        <div class="flex items-center gap-1 text-amber-500 dark:text-amber-400 text-xs font-semibold mt-1"><i class="fa-solid fa-star text-[10px]"></i> ${movie.rating}</div>
+                    </div>
+                    <button onclick="toggleWatchlist(${movie.id})" class="p-2 text-slate-400 hover:text-brand-accent transition"><i class="fa-solid fa-trash-can text-sm"></i></button>
+                </div>`;
+            }).join('');
+        }
+
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => { toast.classList.add('translate-y-24', 'opacity-0'); }, 2800);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeMovieModal();
+                closeDownloadModal();
+                closeBrandCustomizer();
+                document.getElementById('watchlistDrawer').classList.add('hidden');
+                document.getElementById('downloadsDrawer').classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+        });
+    </script>
+</body>
+</html>
