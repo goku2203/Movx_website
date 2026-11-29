@@ -6,8 +6,9 @@ Follow these exact steps to deploy your backend on **Render**, connect a permane
 
 ### Step 1: Upload Files to GitHub
 1. Create or open your repository on [GitHub](https://github.com) (e.g., `cineverse-telegram-backend`).
-2. Upload all 6 extracted files from the ZIP to the root of your repository:
-   - `index.html`
+2. Upload all 8 extracted files from the ZIP to the root of your repository:
+   - `mobile.html` (phone version) and `pc.html` (desktop version) — the server picks the right one automatically
+   - `index.html` (only a small router, used if you host as static files)
    - `bot_server.py`
    - `name_cleaner.py`
    - `site_config.json`
@@ -49,6 +50,7 @@ Telegram restricts bots from reading old channel history, so generating a one-ti
    - **Start Command:** `python bot_server.py`
 4. Click **Advanced -> Add Environment Variable** and add:
    - `API_ID`, `API_HASH`, `BOT_TOKEN`, `DB_CHANNEL_ID`, `OWNER_ID`, `TMDB_API_KEY`, `MONGO_URI`, `SESSION_STRING`
+   - `ALERT_CHAT_ID` -> *(optional, default = OWNER_ID)* chat that gets the small "movie added" alerts
    - `PUBLIC_DOMAIN` -> *(Your Render URL like `https://movx-website.onrender.com`)*
 
 ---
@@ -56,6 +58,28 @@ Telegram restricts bots from reading old channel history, so generating a one-ti
 ### Step 5: Import, Clean & Auto-Sync
 1. **Import 7,000+ Files:** Open Telegram -> Your Bot -> send `/index`.
 2. **Clean Existing Dirty Names & Fetch Real TMDB Posters:** Send `/fix_posters` to your Bot.
+   **Then send `/refresh` once** — it adds Comedy/Romance/Horror categories, real runtime, cast and trailers to all old movies (safe to re-run, it resumes).
 3. **Offline HTML Export Cleaner:** To clean exported Telegram HTML files locally, run `python name_cleaner.py messages*.html`.
-4. **Customize Website Name:** Edit `site_config.json` or use the live edit icon (`✏️`) on your website's navbar.
+4. **Customize Website Name & Logo:** send `/setname Goku Stark` and reply to an image with `/setlogo` in the bot (permanent), or edit `site_config.json`, or preview with the edit icon (`✏️`) on the website.
 5. **Keep Render Awake 24/7:** Add your Render URL (`https://your-app.onrender.com/health`) to [UptimeRobot.com](https://uptimerobot.com) every 5 minutes.
+
+---
+
+### Bot Commands
+| Command | What it does |
+|---|---|
+| `/start`, `/help` | Bot + website link, command list |
+| `/status` | Uptime, database, movie/file/download counts, last added movie, sync state |
+| `/stats` | Totals, top downloads, genre & language counts |
+| `/recent [n]` | Latest movies on the website |
+| `/search <name>` | Find a movie in the database (shows its id) |
+| `/delete <title or id>` | Remove a movie from the website (Telegram files stay) |
+| `/setname Goku Stark` | Change website name (`/setname Goku\|Stark` also works) |
+| `/setlogo` | Reply to an image (or `/setlogo <url>`) to set the website logo |
+| `/resetlogo` | Back to the default logo |
+| `/index` | Import all old channel files |
+| `/fix_posters` | Clean dirty names & fetch real posters |
+| `/refresh` | Re-fetch genre, cast, runtime & trailer for every movie |
+| `/ping` | Response time |
+
+Admin commands only work for `OWNER_ID`. When a new movie is auto-indexed, the bot sends one small alert to `ALERT_CHAT_ID`; the same movie name is never alerted twice within 6 hours.
