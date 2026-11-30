@@ -747,7 +747,7 @@ function renderMovie(m) {
 }
 function renderRequest() {
   const mv = S.reqType !== 'problem';
-  return `<div class="wrap">${pageHead('Request / Report', 'Your message goes straight to our Telegram bot')}
+  return `<div class="wrap">${pageHead('Request / Report', 'Your message goes straight to our Server')}
     <section class="panel form-card">
       <div class="seg"><button class="seg-btn ${mv ? 'active' : ''}" data-act="reqtype" data-v="movie"><i class="fa-solid fa-film"></i> Movie Request</button><button class="seg-btn ${mv ? '' : 'active'}" data-act="reqtype" data-v="problem"><i class="fa-solid fa-screwdriver-wrench"></i> Report Problem</button></div>
       <label class="field"><span id="reqTitleLabel">${mv ? 'Movie name & year *' : 'Problem title *'}</span><input id="reqTitle" maxlength="140" placeholder="${mv ? 'e.g. Scene (2026) Tamil' : 'e.g. Download link not working'}"></label>
