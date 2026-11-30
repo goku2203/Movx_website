@@ -13,3 +13,10 @@
 ## After Deploying to Render (Important!)
 1. Send `/dedupe` to your bot once to clean any existing duplicate movies/files in MongoDB.
 2. Send `/refresh all` to your bot once to update all existing movies with **real Directors** and **full multi-genre Categories** (Comedy, Romance, Crime, Horror, Action).
+
+## UI Update — Glass Design (mobile.html + pc.html)
+- Rebuilt both pages with frosted **glass effects** (header, floating tab bar, cards, popups, buttons) and the **Font Awesome icons** back (no emoji icons).
+- Kept all Gemini features: animated **GokuStark** title, **Views** badge + **Top Views** sort, quality **popup** on Download, **Crime** category, **Request / Report** tab, website **announcement** bar.
+- Kept: top-5 auto-sliding hero, search that also queries the server, language chips, category boxes, long movie page with back button, 5-tab layout on mobile.
+- Director shows the real TMDB director; if none is stored it shows `directorName` from `site_config.json` (default `Goku Stark`).
+- Backend (`bot_server.py`) is unchanged — upload all files and redeploy.
