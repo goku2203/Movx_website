@@ -1,11 +1,8 @@
 {
   "siteNameFirst": "Goku",
   "siteNameAccent": "Stark",
-  "pageTitle": "Goku Stark — Stream & Download Movies",
+  "pageTitle": "GokuStark — Stream & Download Movies",
   "tagline": "Fast Direct 4K & HD Movie Downloads",
-  "directorName": "Goku Stark",
-  "logoUrl": "",
-  "heroWatchButton": "Watch Preview",
   "heroDetailsButton": "View Details",
   "heroDownloadButton": "Download Now",
   "heroWatchlistButton": "My List",
@@ -15,7 +12,6 @@
   "navCategories": "Categories",
   "navDownloads": "Downloads",
   "navMyList": "My List",
-  "telegramChannelUrl": "https://t.me/Goku_Stark",
-  "telegramSyncLabel": "Live Sync",
+  "navRequest": "Request",
   "footerNote": "Direct high-speed downloads right in your browser."
 }

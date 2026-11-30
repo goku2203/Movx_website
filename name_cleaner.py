@@ -9,11 +9,9 @@ from html.parser import HTMLParser
 # CUSTOMIZABLE CLEANUP LIST (Add any new usernames/tags here anytime!)
 # ==============================================================================
 KNOWN_USERNAMES_OR_PREFIXES = [
-    # Primary requested & Goku variants (even when glued without spaces)
     r"@?goku[\s._-]*stark",
     r"@?gokustark",
     r"@?goku(?=[\s._\-:]|$)",
-    # Common channel handles found in your messages1-7.html database
     r"@?grouplinkstamil",
     r"@?skmain1",
     r"@?skmobx",
@@ -60,7 +58,6 @@ KNOWN_USERNAMES_OR_PREFIXES = [
     r"@?vegamovies_orignal",
 ]
 
-# Non-movie / spam / system messages to skip automatically
 SKIP_PATTERNS = [
     r"backup\s*-\s*tamil\s*movies",
     r"channel\s+connected\s+successfully",
@@ -68,7 +65,7 @@ SKIP_PATTERNS = [
     r"current\s+channel\s+settings",
     r"bot\s+connected\s+successfully",
     r"prefix\s+set\s+to",
-    r"direct\s+link\s*🔗",
+    r"direct\s+link",
     r"^/set_prefix",
     r"^/get_settings",
     r"^/show_details",
@@ -77,7 +74,6 @@ SKIP_PATTERNS = [
     r"^sticker$",
 ]
 
-# Technical release keywords that mark the end of a movie title
 TECH_CUTOFF_REGEX = re.compile(
     r"(?:^|[\s\(\[\{\-_:|])("
     r"4k|2160p|1440p|1152p|10800p|1080p|720p|720(?=\s+hq)|576p|540p|480p|360p|"
@@ -97,8 +93,13 @@ TECH_CUTOFF_REGEX = re.compile(
 )
 
 
+def normalize_title_key(title: str) -> str:
+    """Produces a normalized key for reliable duplicate detection."""
+    t = re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
+    return re.sub(r"\s+", " ", t)
+
+
 def is_valid_movie_entry(filename: str = "", caption: str = "") -> bool:
-    """Checks if a Telegram message is an actual movie/series and not a bot/channel notice."""
     combined = f"{filename or ''} {caption or ''}".strip()
     if not combined:
         return False
@@ -113,76 +114,56 @@ def is_valid_movie_entry(filename: str = "", caption: str = "") -> bool:
 
 
 def _extract_best_caption_line(caption: str) -> str:
-    """Extracts the primary movie title line from multi-line Telegram captions."""
     if not caption:
         return ""
-
     text = caption.replace("\u00a0", " ")
-
-    structured = re.search(
-        r"(?:name|𝑛𝒶𝓂𝑒|title|file|fɪʟᴇɴᴀᴍᴇ|filename)\s*[➤:»\-]+\s*([^\n]+)",
-        text,
-        flags=re.IGNORECASE,
-    )
+    structured = re.search(r"(?:name|title|file|filename)\s*[:»\-]+\s*([^\n]+)", text, flags=re.IGNORECASE)
     if structured:
         return structured.group(1).strip()
 
     skip_line_re = re.compile(
-        r"(join\s*now|main\s*channel|powered\s*by|ᴘᴏᴡᴇʀᴇᴅ|audio\s*track|aᴜᴅɪᴏ|"
-        r"subtitles|sᴜʙᴛɪᴛʟᴇs|watch\s*:|download\s*:|wᴀᴛᴄʜ|dᴏᴡɴʟᴏᴀᴅ|"
-        r"^size\s*[»:\-]|^file\s*size|^💿|^⏰|^🎧|^💾|^🌍|^📺|^🕒|^📅|^⏳|^✨|^🚀|^─+|^\[?✅)",
+        r"(join\s*now|main\s*channel|powered\s*by|audio\s*track|subtitles|watch\s*:|download\s*:|^size\s*[»:\-]|^file\s*size|^-+)",
         flags=re.IGNORECASE,
     )
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        if not line:
-            continue
-        if skip_line_re.search(line):
+        if not line or skip_line_re.search(line):
             continue
         if re.fullmatch(r"@[A-Za-z0-9_]+", line):
             continue
-        if re.fullmatch(r"\d+(?:\.\d+)?\s*(?:MB|GB|Mʙ|Gʙ)", line, flags=re.IGNORECASE):
+        if re.fullmatch(r"\d+(?:\.\d+)?\s*(?:MB|GB)", line, flags=re.IGNORECASE):
             continue
         return line
     return ""
 
 
 def _strip_usernames_and_junk(raw: str) -> str:
-    """Removes @goku_stark, any leading/trailing @usernames, website URLs, and channel tags."""
     if not raw:
         return ""
-
     s = raw.replace("\u00a0", " ").strip()
-
     s = re.sub(r"(?:\.part\d+)?(?:\.(?:mkv|mp4|avi|mov|webm|zip|rar|\d{3}))+\s*$", "", s, flags=re.IGNORECASE)
     s = re.sub(r"\s+(?:mkv|mp4|avi|mov|webm)\s*$", "", s, flags=re.IGNORECASE)
-
     s = re.sub(r"https?://\S+", " ", s, flags=re.IGNORECASE)
     s = re.sub(r"t\.me/\S+", " ", s, flags=re.IGNORECASE)
     s = re.sub(
         r"\bwww[\s._-]*1?(?:tamilmv|tamilrockers|tamilblasters)[\s._-]*(?:pw|cafe|to|loan|autos|org|com|net|in|xyz|lol|win)?[\s._\-]*",
-        " ",
-        s,
-        flags=re.IGNORECASE,
+        " ", s, flags=re.IGNORECASE,
     )
 
     for pat in KNOWN_USERNAMES_OR_PREFIXES:
-        s = re.sub(rf"^[\s._\-•📂🎬🎥\[\(]*{pat}[\s._\-:\|\)\]]*", " ", s, flags=re.IGNORECASE)
+        s = re.sub(rf"^[\s._\-•\[\(]*{pat}[\s._\-:\|\)\]]*", " ", s, flags=re.IGNORECASE)
         s = re.sub(rf"(?:^|[\s._\-\[\(])@{pat.lstrip('@?')}\b", " ", s, flags=re.IGNORECASE)
 
     s = re.sub(r"^[\s._\-•]*@[A-Za-z0-9_]+[\s._\-:]*", " ", s)
     s = re.sub(r"@[A-Za-z0-9_]+", " ", s)
-
     s = re.sub(r"^\s*stark\s+(?=[A-Z0-9])", "", s, flags=re.IGNORECASE)
 
     while True:
         new_s = re.sub(
-            r"^\s*(?:[\[\(]\s*(?:CF|MM|CV|CC|MH|MCU|KD_ASH|A2MOVIES|MC_Moviecentral|Movie\s*Bazar|Toonworld4all|[^\]]*✘[^\]]*|\d+(?:\.\d+)?\s*(?:MB|GB))\s*[\]\)]|"
-            r"(?:MLM|CG|KC|MaxStudio|Movie_Fanatics|DHARAVI\s*Media™?|_?ꜰᴏ✘_)[\s._\-]+|"
-            r"[•📂🎬🎥\-:|_]+\s*)",
-            "",
-            s,
-            flags=re.IGNORECASE,
+            r"^\s*(?:[\[\(]\s*(?:CF|MM|CV|CC|MH|MCU|KD_ASH|A2MOVIES|MC_Moviecentral|Movie\s*Bazar|Toonworld4all|\d+(?:\.\d+)?\s*(?:MB|GB))\s*[\]\)]|"
+            r"(?:MLM|CG|KC|MaxStudio|Movie_Fanatics|DHARAVI\s*Media™?)[\s._\-]+|"
+            r"[•\-:|_]+\s*)",
+            "", s, flags=re.IGNORECASE,
         ).strip()
         if new_s == s:
             break
@@ -199,48 +180,31 @@ def _strip_usernames_and_junk(raw: str) -> str:
         s = re.sub(r"([a-z])([A-Z])", r"\1 \2", s)
     s = re.sub(r"([A-Za-z])((?:19|20)\d{2})\b", r"\1 \2", s)
     s = re.sub(r"\b((?:19|20)\d{2})([A-Za-z])", r"\1 \2", s)
-
     s = s.replace("_", " ")
-
     if s.count(".") >= 2:
         s = re.sub(r"(?<!\b[A-Z])(?<!\bMr)(?<!\bMs)(?<!\bDr)\.(?![A-Z]\.)", " ", s)
-
-    s = re.sub(r"\s{2,}", " ", s).strip()
-    return s
+    return re.sub(r"\s{2,}", " ", s).strip()
 
 
 def clean_movie_title(raw_text: str):
-    """Extracts (clean_title, year_str) from a single filename or caption line."""
     s = _strip_usernames_and_junk(raw_text)
     if not s:
         return "Unknown Movie", None
 
     year_matches = list(re.finditer(r"[\(\[\s]?((?:19[4-9]\d|20[0-2]\d))[\)\]\s]?", s))
     chosen_year_match = None
-
     if year_matches:
         bracketed = [m for m in year_matches if "(" in m.group(0) or "[" in m.group(0)]
-        if bracketed:
-            chosen_year_match = bracketed[-1]
-        else:
-            non_start = [m for m in year_matches if m.start() > 0]
-            chosen_year_match = non_start[-1] if non_start else year_matches[-1]
+        chosen_year_match = bracketed[-1] if bracketed else ([m for m in year_matches if m.start() > 0] or year_matches)[-1]
 
     year = None
     title_part = s
-
     if chosen_year_match:
         tech_match = TECH_CUTOFF_REGEX.search(s)
-        if tech_match and tech_match.start() < chosen_year_match.start() and tech_match.start() > 1:
-            candidate_before_tech = s[:tech_match.start()].strip()
-            if len(candidate_before_tech) >= 2:
-                year = chosen_year_match.group(1)
-                title_part = candidate_before_tech
-            else:
-                year = chosen_year_match.group(1)
-                title_part = s[:chosen_year_match.start()].strip()
+        year = chosen_year_match.group(1)
+        if tech_match and 1 < tech_match.start() < chosen_year_match.start() and len(s[:tech_match.start()].strip()) >= 2:
+            title_part = s[:tech_match.start()].strip()
         else:
-            year = chosen_year_match.group(1)
             title_part = s[:chosen_year_match.start()].strip()
     else:
         tech_match = TECH_CUTOFF_REGEX.search(s)
@@ -256,18 +220,12 @@ def clean_movie_title(raw_text: str):
     title_part = re.sub(r"\(\s*\)|\[\s*\]", "", title_part)
     title_part = re.sub(r"\.(?:mkv|mp4|avi)\b", "", title_part, flags=re.IGNORECASE)
     title_part = re.sub(r"\s{2,}", " ", title_part).strip()
-
-    if title_part.startswith("l'll "):
-        title_part = "I'll " + title_part[5:]
-
     return title_part or "Unknown Movie", year
 
 
 def clean_movie_info(filename: str = "", caption: str = ""):
-    """Combines Telegram filename & caption to get the cleanest, most complete (title, year)."""
     cap_line = _extract_best_caption_line(caption or "")
     fn_valid = bool(filename) and filename.strip().lower() not in ("video file", "photo", "sticker")
-
     cap_title, cap_year = clean_movie_title(cap_line) if cap_line else ("Unknown Movie", None)
     fn_title, fn_year = clean_movie_title(filename) if fn_valid else ("Unknown Movie", None)
 
@@ -275,18 +233,14 @@ def clean_movie_info(filename: str = "", caption: str = ""):
         return cap_title, cap_year or fn_year
     if fn_title != "Unknown Movie" and cap_title == "Unknown Movie":
         return fn_title, fn_year or cap_year
-
     if cap_year and not fn_year:
         return cap_title, cap_year
     if fn_year and not cap_year:
         return fn_title, fn_year
-    if len(cap_title) >= len(fn_title):
-        return cap_title, cap_year or fn_year
-    return fn_title, fn_year or cap_year
+    return (cap_title, cap_year or fn_year) if len(cap_title) >= len(fn_title) else (fn_title, fn_year or cap_year)
 
 
 def detect_quality(filename: str = "", caption: str = "", size_bytes: int = 0) -> str:
-    """Detects clean quality label from filename, caption, or file size."""
     combined = f"{filename or ''} {caption or ''}".lower()
     if "2160p" in combined or "4k" in combined:
         return "4K Ultra HD"
@@ -318,7 +272,6 @@ def detect_quality(filename: str = "", caption: str = "", size_bytes: int = 0) -
 
 
 def detect_languages(filename: str = "", caption: str = "") -> str:
-    """Detects available audio languages from filename/caption."""
     combined = f"{filename or ''} {caption or ''}".lower()
     langs = []
     checks = [
@@ -336,7 +289,6 @@ def detect_languages(filename: str = "", caption: str = "") -> str:
 
 
 def format_size(size_bytes: int) -> str:
-    """Converts bytes to human-readable MB/GB."""
     val = float(size_bytes or 0)
     for unit in ["B", "KB", "MB", "GB"]:
         if val < 1024:
@@ -345,9 +297,67 @@ def format_size(size_bytes: int) -> str:
     return f"{val:.1f} TB"
 
 
-class TelegramExportParser(HTMLParser):
-    """Parses Telegram Desktop exported HTML files (messages.html - messages7.html)."""
+def dedupe_files_list(files: list) -> list:
+    """Removes duplicate file entries by message_id or identical (quality, size, language)."""
+    seen_ids = set()
+    seen_sig = set()
+    out = []
+    for f in files or []:
+        mid = f.get("message_id")
+        sig = (
+            (f.get("quality") or "").strip().lower(),
+            (f.get("size") or "").strip().lower(),
+            (f.get("language") or "").strip().lower(),
+        )
+        if mid and mid in seen_ids:
+            continue
+        if sig in seen_sig:
+            continue
+        if mid:
+            seen_ids.add(mid)
+        seen_sig.add(sig)
+        out.append(f)
+    return out
 
+
+def dedupe_movies_list(movies: list):
+    """Merges duplicate movie records by normalized title and returns (clean_list, removed_movies, removed_files)."""
+    grouped = {}
+    removed_movies = 0
+    removed_files = 0
+    for m in movies:
+        key = normalize_title_key(m.get("title", ""))
+        if not key:
+            continue
+        if key not in grouped:
+            copy = dict(m)
+            before = len(copy.get("files", []))
+            copy["files"] = dedupe_files_list(copy.get("files", []))
+            removed_files += before - len(copy["files"])
+            grouped[key] = copy
+        else:
+            removed_movies += 1
+            base = grouped[key]
+            base["id"] = max(base.get("id", 0), m.get("id", 0))
+            base["views"] = int(base.get("views", 0) or 0) + int(m.get("views", 0) or 0)
+            base["downloadCount"] = int(base.get("downloadCount", 0) or 0) + int(m.get("downloadCount", 0) or 0)
+            if (not base.get("director") or base.get("director") == "Goku Stark") and m.get("director") and m.get("director") != "Goku Stark":
+                base["director"] = m["director"]
+            if "unsplash.com" in (base.get("poster") or "") and m.get("poster") and "unsplash.com" not in m["poster"]:
+                base["poster"] = m["poster"]
+            combined_files = (base.get("files") or []) + (m.get("files") or [])
+            deduped = dedupe_files_list(combined_files)
+            removed_files += len(combined_files) - len(deduped)
+            base["files"] = deduped
+            merged_genres = list(dict.fromkeys((base.get("genres") or []) + (m.get("genres") or [])))
+            if merged_genres:
+                base["genres"] = merged_genres
+                base["genre"] = merged_genres[0]
+    result = sorted(grouped.values(), key=lambda x: x.get("id", 0), reverse=True)
+    return result, removed_movies, removed_files
+
+
+class TelegramExportParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.messages = []
@@ -359,7 +369,6 @@ class TelegramExportParser(HTMLParser):
         attr_map = dict(attrs)
         cls = attr_map.get("class", "")
         msg_id = attr_map.get("id", "")
-
         if tag == "div" and "message default" in cls and msg_id.startswith("message"):
             if self._cur:
                 self.messages.append(self._cur)
@@ -370,22 +379,18 @@ class TelegramExportParser(HTMLParser):
             self._cur = {"id": num_id, "title": "", "status": "", "text": ""}
         elif self._cur is not None:
             if tag == "div" and "title bold" in cls:
-                self._capture = "title"
-                self._buf = []
+                self._capture, self._buf = "title", []
             elif tag == "div" and "status details" in cls:
-                self._capture = "status"
-                self._buf = []
+                self._capture, self._buf = "status", []
             elif tag == "div" and cls.strip() == "text":
-                self._capture = "text"
-                self._buf = []
+                self._capture, self._buf = "text", []
             elif tag == "br" and self._capture == "text":
                 self._buf.append("\n")
 
     def handle_endtag(self, tag):
         if tag == "div" and self._capture and self._cur is not None:
             self._cur[self._capture] = "".join(self._buf).strip()
-            self._capture = None
-            self._buf = []
+            self._capture, self._buf = None, []
 
     def handle_data(self, data):
         if self._capture:
@@ -399,54 +404,42 @@ class TelegramExportParser(HTMLParser):
 
 
 def parse_size_to_bytes(status_text: str) -> int:
-    """Parses '1485.6 MB' or '2:03:07, 818.5 MB' into approximate bytes."""
     m = re.search(r"(\d+(?:\.\d+)?)\s*(KB|MB|GB)", status_text or "", flags=re.IGNORECASE)
     if not m:
         return 0
     val = float(m.group(1))
-    unit = m.group(2).upper()
-    mult = {"KB": 1024, "MB": 1024**2, "GB": 1024**3}[unit]
+    mult = {"KB": 1024, "MB": 1024**2, "GB": 1024**3}[m.group(2).upper()]
     return int(val * mult)
 
 
 def clean_exported_html_files(html_files, public_domain="https://movx-website.onrender.com"):
-    """Reads all Telegram HTML export files, cleans every movie title, and groups qualities."""
     catalog = {}
     total_files = 0
     skipped = 0
-
     for filepath in sorted(html_files):
         if not os.path.exists(filepath):
             continue
         with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
-
         parser = TelegramExportParser()
         parser.feed(content)
         parser.close()
-
         for msg in parser.messages:
             if not msg["title"] and not msg["text"]:
                 continue
             size_bytes = parse_size_to_bytes(msg["status"])
-            if size_bytes < 10 * 1024 * 1024:
+            if size_bytes < 10 * 1024 * 1024 or not is_valid_movie_entry(msg["title"], msg["text"]):
                 skipped += 1
                 continue
-            if not is_valid_movie_entry(msg["title"], msg["text"]):
-                skipped += 1
-                continue
-
             clean_title, year = clean_movie_info(msg["title"], msg["text"])
             if not clean_title or clean_title == "Unknown Movie":
                 skipped += 1
                 continue
-
             total_files += 1
             quality = detect_quality(msg["title"], msg["text"], size_bytes)
             languages = detect_languages(msg["title"], msg["text"])
             size_str = format_size(size_bytes)
-            key = f"{clean_title.lower()}_{year or 'na'}"
-
+            key = f"{normalize_title_key(clean_title)}_{year or 'na'}"
             file_obj = {
                 "quality": quality,
                 "size": size_str,
@@ -454,34 +447,32 @@ def clean_exported_html_files(html_files, public_domain="https://movx-website.on
                 "url": f"{public_domain.rstrip('/')}/download/{msg['id']}",
                 "message_id": msg["id"],
             }
-
             if key not in catalog:
                 catalog[key] = {
                     "id": msg["id"],
                     "title": clean_title,
                     "title_lower": clean_title.lower(),
+                    "title_key": normalize_title_key(clean_title),
                     "year": int(year) if year and year.isdigit() else 2026,
                     "genre": "Action",
+                    "genres": ["Action"],
                     "rating": 8.2,
                     "duration": "",
                     "languages": languages,
+                    "views": 0,
                     "downloadCount": 0,
                     "trendingRank": 1,
                     "poster": "https://placehold.co/400x600/161c2c/ffffff?text=" + re.sub(r"\s+", "+", clean_title),
                     "backdrop": "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1400&q=80",
-                    "director": "Goku Stark",
+                    "director": "",
                     "cast": "",
                     "synopsis": f"Stream or download {clean_title} ({year or 2026}) in HD.",
                     "files": [file_obj],
                 }
             else:
-                existing_files = catalog[key]["files"]
-                if not any(f["message_id"] == msg["id"] or (f["quality"] == quality and f["size"] == size_str) for f in existing_files):
-                    existing_files.append(file_obj)
-                    catalog[key]["id"] = max(catalog[key]["id"], msg["id"])
-
-    movies_list = sorted(catalog.values(), key=lambda m: m["id"], reverse=True)
-    return movies_list, total_files, skipped
+                catalog[key]["files"] = dedupe_files_list(catalog[key]["files"] + [file_obj])
+                catalog[key]["id"] = max(catalog[key]["id"], msg["id"])
+    return sorted(catalog.values(), key=lambda m: m["id"], reverse=True), total_files, skipped
 
 
 if __name__ == "__main__":
@@ -489,22 +480,10 @@ if __name__ == "__main__":
     matched_files = []
     for p in patterns:
         matched_files.extend(glob.glob(p))
-
     if not matched_files:
-        print("No HTML files found! Place messages1.html - messages7.html in this folder and run:")
-        print("  python name_cleaner.py messages*.html")
+        print("Place messages*.html in this folder and run: python name_cleaner.py messages*.html")
         sys.exit(0)
-
     movies, file_count, skip_count = clean_exported_html_files(matched_files)
-    output_file = "cleaned_movies_catalog.json"
-    with open(output_file, "w", encoding="utf-8") as f:
+    with open("cleaned_movies_catalog.json", "w", encoding="utf-8") as f:
         json.dump(movies, f, indent=2, ensure_ascii=False)
-
-    print(f"\nCleaned {len(matched_files)} HTML file(s)!")
-    print(f"Unique Clean Movies : {len(movies)}")
-    print(f"Total Video Files   : {file_count}")
-    print(f"Skipped Junk/Photos : {skip_count}")
-    print(f"Saved clean DB to   : {output_file}")
-    print("\nSample Cleaned Titles:")
-    for m in movies[:25]:
-        print(f"  - {m['title']} ({m['year']}) [{len(m['files'])} files]")
+    print(f"Unique Clean Movies: {len(movies)} | Files: {file_count} | Skipped: {skip_count}")
