@@ -40,7 +40,21 @@ API_ID = int(os.environ.get("API_ID", "12345678"))
 API_HASH = os.environ.get("API_HASH", "your_api_hash_here")
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "your_bot_token_here")
 SESSION_STRING = os.environ.get("SESSION_STRING", "")
-DB_CHANNEL_ID = int(os.environ.get("DB_CHANNEL_ID", "-1001234567890"))
+def _parse_channel_ids():
+    raw = os.environ.get("DB_CHANNEL_ID", "-1001234567890")
+    extra = os.environ.get("SECOND_DB_CHANNEL_ID", "") or os.environ.get("DB_CHANNEL_ID_2", "")
+    parts = re.split(r"[\s,]+", f"{raw},{extra}".strip())
+    ids = []
+    for p in parts:
+        p = p.strip()
+        if p and re.fullmatch(r"-?\d+", p):
+            cid = int(p)
+            if cid not in ids:
+                ids.append(cid)
+    return ids or [-1001234567890]
+
+DB_CHANNEL_IDS = _parse_channel_ids()
+DB_CHANNEL_ID = DB_CHANNEL_IDS[0]
 OWNER_ID = int(os.environ.get("OWNER_ID", "0"))
 ALERT_CHAT_ID = int(os.environ.get("ALERT_CHAT_ID", str(OWNER_ID or 0)))
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "your_tmdb_api_key")
@@ -296,7 +310,8 @@ async def upsert_movie_entry(message: Message, http_session: aiohttp.ClientSessi
     file_size = format_size(media.file_size or 0)
     quality = detect_quality(filename, caption, media.file_size or 0)
     languages = detect_languages(filename, caption)
-    download_url = f"{PUBLIC_DOMAIN}/download/{message.id}"
+    chat_id = message.chat.id if message.chat else DB_CHANNEL_ID
+    download_url = f"{PUBLIC_DOMAIN}/download/{message.id}?chat={chat_id}"
 
     file_entry = {
         "quality": quality,
@@ -304,10 +319,14 @@ async def upsert_movie_entry(message: Message, http_session: aiohttp.ClientSessi
         "language": languages,
         "url": download_url,
         "message_id": message.id,
+        "chat_id": chat_id,
     }
 
     if movies_col is not None:
-        if await movies_col.find_one({"files.message_id": message.id}):
+        dup_checks = [{"files": {"$elemMatch": {"message_id": message.id, "chat_id": chat_id}}}]
+        if chat_id == DB_CHANNEL_ID:
+            dup_checks.append({"files": {"$elemMatch": {"message_id": message.id, "chat_id": {"$exists": False}}}})
+        if await movies_col.find_one({"$or": dup_checks}):
             return {"status": "duplicate"}
 
         tmdb_info = await fetch_tmdb_details(http_session, clean_title, year)
@@ -350,7 +369,7 @@ async def upsert_movie_entry(message: Message, http_session: aiohttp.ClientSessi
 
     # Local JSON fallback
     db = await get_all_movies(limit=10 ** 6)
-    if any(f.get("message_id") == message.id for m in db for f in m.get("files", [])):
+    if any(f.get("message_id") == message.id and f.get("chat_id", DB_CHANNEL_ID) == chat_id for m in db for f in m.get("files", [])):
         return {"status": "duplicate"}
 
     tmdb_info = await fetch_tmdb_details(http_session, clean_title, year)
@@ -421,12 +440,12 @@ async def handle_channel_message(message: Message, tag: str):
         await notify_added(info)
 
 
-@bot.on_message(filters.chat(DB_CHANNEL_ID) & (filters.video | filters.document))
+@bot.on_message(filters.chat(DB_CHANNEL_IDS) & (filters.video | filters.document))
 async def auto_index_new_movie(client: Client, message: Message):
     await handle_channel_message(message, "AUTO-SYNC")
 
 
-@bot.on_edited_message(filters.chat(DB_CHANNEL_ID) & (filters.video | filters.document))
+@bot.on_edited_message(filters.chat(DB_CHANNEL_IDS) & (filters.video | filters.document))
 async def auto_index_edited_movie(client: Client, message: Message):
     await handle_channel_message(message, "AUTO-SYNC-EDIT")
 
@@ -485,9 +504,10 @@ async def cmd_help(client: Client, message: Message):
         "<b>Owner Commands</b>\n"
         "/status - Server, DB &amp; sync status\n"
         "/stats - Totals, top downloads, top views, genres\n"
-        "/index - Bulk index old channel files (with live progress bar)\n"
+        "/index [channel_id] - Bulk index 1st &amp; 2nd DB channels (with progress bar)\n"
         "/stop_index - Stop an active bulk index\n"
         "/indexlist [page] - View paginated list of indexed movies\n"
+        "/importdb - Reply to a .json DB file to import &amp; auto-dedupe\n"
         "/dedupe - Clean duplicate movies &amp; duplicate files from DB\n"
         "/recent [n] - Latest movies on the website\n"
         "/topviews [n] - Most viewed movies\n"
@@ -540,7 +560,7 @@ async def cmd_status(client: Client, message: Message):
         f"🗄 Database: {'MongoDB' if movies_col is not None else 'Local JSON'}\n"
         f"🎬 Movies: <b>{len(st['movies'])}</b> • Files: <b>{st['files']}</b>\n"
         f"👁 Views: <b>{st['views']}</b> • ⬇ Downloads: <b>{st['downloads']}</b>\n"
-        f"🔄 Auto-sync: ON (<code>{DB_CHANNEL_ID}</code>)\n"
+        f"🔄 Auto-sync: ON (<code>{', '.join(str(c) for c in DB_CHANNEL_IDS)}</code>)\n"
         f"🆕 Since restart: {sync_state['session_added']} movies, {sync_state['session_files']} extra files\n"
         f"🕒 Last added: {html.escape(sync_state['last_title'] or '—')} ({ago_text(sync_state['last_time'])})\n"
         f"⚙ Bulk index: {'running' if is_indexing else 'idle'} • Refresh: {'running' if is_refreshing else 'idle'}\n"
@@ -815,6 +835,44 @@ async def cmd_backup(client: Client, message: Message):
     await message.reply_document(bio, caption=f"💾 Database Backup: {len(movies)} movies")
 
 
+@bot.on_message(filters.command("importdb") & filters.private)
+async def cmd_importdb(client: Client, message: Message):
+    """Reply to a .json movie database file with /importdb to merge & auto-dedupe into MongoDB/JSON."""
+    if not await owner_only(message):
+        return
+    src = message.reply_to_message
+    if not src or not src.document or not (src.document.file_name or "").lower().endswith(".json"):
+        return await message.reply_text("Send a .json database file to the bot, then reply to it with /importdb")
+
+    status_msg = await message.reply_text("📥 Importing JSON database & cleaning duplicates...")
+    try:
+        buf = await client.download_media(src, in_memory=True)
+        raw_bytes = bytes(buf.getbuffer()) if hasattr(buf, "getbuffer") else bytes(buf)
+        incoming = json.loads(raw_bytes.decode("utf-8"))
+        if not isinstance(incoming, list):
+            return await status_msg.edit_text("❌ JSON file must be a list of movie objects.")
+
+        existing = await get_every_movie()
+        merged, rem_movies, rem_files = dedupe_movies_list(existing + incoming)
+
+        if movies_col is not None:
+            await movies_col.delete_many({})
+            if merged:
+                await movies_col.insert_many(merged)
+        else:
+            with open(LOCAL_DB_FILE, "w", encoding="utf-8") as f:
+                json.dump(merged, f, indent=2, ensure_ascii=False)
+
+        await status_msg.edit_text(
+            f"✅ <b>Database Imported Successfully!</b>\n"
+            f"🎬 Total Unique Movies: <b>{len(merged)}</b>\n"
+            f"♻ Duplicates Merged: <b>{rem_movies}</b> movies, <b>{rem_files}</b> files",
+            parse_mode=enums.ParseMode.HTML,
+        )
+    except Exception as e:
+        await status_msg.edit_text(f"❌ Import failed: {e}")
+
+
 # ----------------------------- site config & announcements -----------------------------
 async def load_overrides() -> dict:
     if settings_col is not None:
@@ -895,13 +953,19 @@ async def bulk_index_history(client: Client, message: Message):
     is_indexing = True
     stop_index_flag = False
     t_start = time.time()
-    status_msg = await message.reply_text("⏳ Preparing channel scan...")
+
+    target_channels = list(DB_CHANNEL_IDS)
+    if len(message.command) > 1 and re.fullmatch(r"-?\d+", message.command[1].strip()):
+        target_channels = [int(message.command[1].strip())]
+
+    status_msg = await message.reply_text(f"⏳ Preparing scan for {len(target_channels)} DB channel(s)...")
 
     total_est = 0
-    try:
-        total_est = await user_client.get_chat_history_count(DB_CHANNEL_ID)
-    except Exception:
-        total_est = 0
+    for cid in target_channels:
+        try:
+            total_est += await user_client.get_chat_history_count(cid)
+        except Exception:
+            pass
 
     scanned = 0
     new_movies = 0
@@ -911,40 +975,43 @@ async def bulk_index_history(client: Client, message: Message):
 
     try:
         async with aiohttp.ClientSession() as http_session:
-            async for msg in user_client.get_chat_history(DB_CHANNEL_ID):
+            for ch_idx, cid in enumerate(target_channels, 1):
                 if stop_index_flag:
                     break
-                scanned += 1
-                if msg.video or msg.document:
-                    res = await upsert_movie_entry(msg, http_session)
-                    if res:
-                        if res["status"] == "new":
-                            new_movies += 1
-                        elif res["status"] == "file":
-                            extra_files += 1
-                        elif res["status"] == "duplicate":
-                            dupes_skipped += 1
-                        if (new_movies + extra_files) % 20 == 0 and res["status"] != "duplicate":
-                            await asyncio.sleep(1.2)
+                async for msg in user_client.get_chat_history(cid):
+                    if stop_index_flag:
+                        break
+                    scanned += 1
+                    if msg.video or msg.document:
+                        res = await upsert_movie_entry(msg, http_session)
+                        if res:
+                            if res["status"] == "new":
+                                new_movies += 1
+                            elif res["status"] == "file":
+                                extra_files += 1
+                            elif res["status"] == "duplicate":
+                                dupes_skipped += 1
+                            if (new_movies + extra_files) % 20 == 0 and res["status"] != "duplicate":
+                                await asyncio.sleep(1.2)
 
-                now = time.time()
-                if now - last_edit >= 3.0:
-                    last_edit = now
-                    bar = make_progress_bar(scanned, total_est) if total_est else f"Scanned: {scanned}"
-                    elapsed = int(now - t_start)
-                    try:
-                        await status_msg.edit_text(
-                            f"📥 <b>Indexing Channel...</b>\n"
-                            f"<code>{bar}</code>\n\n"
-                            f"📨 Scanned: <b>{scanned}</b> / {total_est or '?'}\n"
-                            f"🎬 New Movies: <b>{new_movies}</b>\n"
-                            f"➕ Extra Files: <b>{extra_files}</b>\n"
-                            f"♻ Duplicates Skipped: <b>{dupes_skipped}</b>\n"
-                            f"⏱ Elapsed: {elapsed}s  •  /stop_index to stop",
-                            parse_mode=enums.ParseMode.HTML,
-                        )
-                    except Exception:
-                        pass
+                    now = time.time()
+                    if now - last_edit >= 3.0:
+                        last_edit = now
+                        bar = make_progress_bar(scanned, total_est) if total_est else f"Scanned: {scanned}"
+                        elapsed = int(now - t_start)
+                        try:
+                            await status_msg.edit_text(
+                                f"📥 <b>Indexing Channel {ch_idx}/{len(target_channels)}</b> (<code>{cid}</code>)\n"
+                                f"<code>{bar}</code>\n\n"
+                                f"📨 Scanned: <b>{scanned}</b> / {total_est or '?'}\n"
+                                f"🎬 New Movies: <b>{new_movies}</b>\n"
+                                f"➕ Extra Files: <b>{extra_files}</b>\n"
+                                f"♻ Duplicates Skipped: <b>{dupes_skipped}</b>\n"
+                                f"⏱ Elapsed: {elapsed}s  •  /stop_index to stop",
+                                parse_mode=enums.ParseMode.HTML,
+                            )
+                        except Exception:
+                            pass
 
         done_title = "🛑 Bulk Index Stopped" if stop_index_flag else "✅ Bulk Index Completed!"
         bar = make_progress_bar(scanned, total_est or scanned)
@@ -1280,20 +1347,21 @@ async def handle_user_request(request):
         try:
             await bot.send_message(ALERT_CHAT_ID, msg_text, parse_mode=enums.ParseMode.HTML)
         except Exception as e:
-            print(f"[REQUEST ALERT ERROR] {e}")
+            print(f"[REQUEST Alert Error] {e}")
 
-    return web.json_response({"ok": True, "message": "Request sent to GokuStark admin!"}, headers=CORS_HEADERS)
+    return web.json_response({"ok": True}, headers=CORS_HEADERS)
 
 
-async def _get_cached_message(msg_id: int):
+async def _get_cached_message(chat_id: int, msg_id: int):
     now = time.time()
-    cached = MSG_CACHE.get(msg_id)
+    key = (chat_id, msg_id)
+    cached = MSG_CACHE.get(key)
     if cached and now - cached[1] < 600:
         return cached[0]
-    msg = await bot.get_messages(DB_CHANNEL_ID, msg_id)
+    msg = await bot.get_messages(chat_id, msg_id)
     if len(MSG_CACHE) > 200:
         MSG_CACHE.clear()
-    MSG_CACHE[msg_id] = (msg, now)
+    MSG_CACHE[key] = (msg, now)
     return msg
 
 
@@ -1301,10 +1369,20 @@ async def handle_download_stream(request):
     """
     High-Speed Download Streamer:
     - Supports HTTP Range Requests (206 Partial Content) for multi-connection download managers (1DM, ADM, IDM, Chrome) & pause/resume
+    - Supports Multiple DB Channels via ?chat=<channel_id>
     - Uses 1MB chunk-aligned offsets + async producer-consumer pre-fetch queue
     """
     msg_id = int(request.match_info["msg_id"])
     range_header = request.headers.get("Range")
+    chat_param = request.query.get("chat", "").strip()
+    chat_id = int(chat_param) if re.fullmatch(r"-?\d+", chat_param) else None
+
+    if chat_id is None:
+        if movies_col is not None:
+            doc = await movies_col.find_one({"files.message_id": msg_id}, {"files.$": 1})
+            if doc and doc.get("files"):
+                chat_id = doc["files"][0].get("chat_id", DB_CHANNEL_ID)
+        chat_id = chat_id or DB_CHANNEL_ID
 
     # Only count fresh download starts (avoid counting every parallel range chunk)
     if movies_col is not None and (not range_header or range_header.startswith("bytes=0-")):
@@ -1313,7 +1391,7 @@ async def handle_download_stream(request):
         except Exception:
             pass
 
-    message = await _get_cached_message(msg_id)
+    message = await _get_cached_message(chat_id, msg_id)
     media = message.video or message.document
     if not media:
         return web.Response(status=404, text="File not found in Telegram channel.")
@@ -1412,12 +1490,17 @@ async def handle_download_stream(request):
 
 
 async def start_services():
+    global user_client
     await bot.start()
     print("GokuStark Telegram Bot Started!")
 
     if user_client:
-        await user_client.start()
-        print("Telegram User Indexer Client Started!")
+        try:
+            await user_client.start()
+            print("Telegram User Indexer Client Started!")
+        except Exception as e:
+            print(f"[WARNING] SESSION_STRING invalid/expired ({e}). Running website & bot without /index client.")
+            user_client = None
 
     web_app = web.Application()
     web_app.router.add_route("OPTIONS", "/{tail:.*}", handle_options)
