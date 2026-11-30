@@ -752,8 +752,8 @@ function renderRequest() {
       <div class="seg"><button class="seg-btn ${mv ? 'active' : ''}" data-act="reqtype" data-v="movie"><i class="fa-solid fa-film"></i> Movie Request</button><button class="seg-btn ${mv ? '' : 'active'}" data-act="reqtype" data-v="problem"><i class="fa-solid fa-screwdriver-wrench"></i> Report Problem</button></div>
       <label class="field"><span id="reqTitleLabel">${mv ? 'Movie name & year *' : 'Problem title *'}</span><input id="reqTitle" maxlength="140" placeholder="${mv ? 'e.g. Scene (2026) Tamil' : 'e.g. Download link not working'}"></label>
       <label class="field"><span>Details (language / quality / issue)</span><textarea id="reqDetails" rows="3" maxlength="600" placeholder="Tell us more..."></textarea></label>
-      <label class="field"><span>Your name or Telegram @username (optional)</span><input id="reqContact" maxlength="80" placeholder="@yourname"></label>
-      <button class="btn btn-red wide" id="reqSend" data-act="reqsend"><i class="fa-solid fa-paper-plane"></i><span>Send to Telegram Bot</span></button>
+      <label class="field"><span>Your name</span><input id="reqContact" maxlength="80" placeholder="Enter the Name"></label>
+      <button class="btn btn-red wide" id="reqSend" data-act="reqsend"><i class="fa-solid fa-paper-plane"></i><span>Sumbit</span></button>
     </section></div>`;
 }
 function setReqType(v) {
