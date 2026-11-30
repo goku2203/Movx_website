@@ -965,5 +965,135 @@ document.addEventListener('DOMContentLoaded', boot);
 })();
 
 </script>
+<!-- ===== GokuStark "Join Now" popup (glass + glow) — shows right when the site / app opens ===== -->
+<style id="gsj-style">
+.gsj-ov{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(ellipse at 50% 40%,rgba(34,158,217,.18),rgba(3,5,10,.72) 70%);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);opacity:0;transition:opacity .35s ease;
+  overscroll-behavior:contain;touch-action:none;font-family:Inter,system-ui,-apple-system,sans-serif}
+.gsj-ov.in{opacity:1}
+.gsj-wrap{position:relative;width:min(92vw,400px)}
+/* rotating colour halo behind the glass */
+.gsj-halo{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;margin:0;transform:translate(-50%,-50%);border-radius:50%;z-index:0;pointer-events:none;
+  background:conic-gradient(from 0deg,#229ed9,#7c3aed,#e50914,#f59e0b,#22d3ee,#229ed9);filter:blur(46px);opacity:.5;animation:gsjSpin 7s linear infinite}
+.gsj-card{position:relative;z-index:1;padding:36px 24px 22px;border-radius:30px;text-align:center;color:#fff;
+  background:linear-gradient(155deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 55%,rgba(255,255,255,.1));
+  border:1px solid rgba(255,255,255,.28);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(255,255,255,.06),0 30px 80px rgba(0,0,0,.55),0 0 54px rgba(34,158,217,.32);
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  transform:translateY(26px) scale(.93);opacity:0;transition:transform .5s cubic-bezier(.22,1,.36,1),opacity .4s ease}
+.gsj-ov.in .gsj-card{transform:none;opacity:1}
+.gsj-card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.16) 48%,transparent 66%);background-size:260% 100%;animation:gsjSheen 4.2s ease-in-out infinite}
+/* close button */
+.gsj-x{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:16px;cursor:pointer;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 14px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:.2s;z-index:3}
+.gsj-x:hover,.gsj-x:focus-visible{background:rgba(255,255,255,.26);box-shadow:0 0 18px rgba(255,255,255,.45);transform:rotate(90deg);outline:none}
+/* telegram icon with pulsing glow rings */
+.gsj-ico{position:relative;width:82px;height:82px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;
+  background:linear-gradient(145deg,#38bdf8,#229ed9 55%,#1b7fb8);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 0 34px rgba(34,158,217,.85),0 12px 30px rgba(0,0,0,.4)}
+.gsj-ico::before,.gsj-ico::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(56,189,248,.7);animation:gsjRing 2.4s ease-out infinite}
+.gsj-ico::after{animation-delay:1.2s}
+.gsj-ico i{position:relative;z-index:1;margin-left:-3px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
+.gsj-title{margin:0 0 8px;font-family:'Plus Jakarta Sans',Inter,sans-serif;font-weight:800;font-size:23px;letter-spacing:-.02em;line-height:1.2;
+  background:linear-gradient(90deg,#fff 0%,#7dd3fc 30%,#fff 50%,#fda4af 75%,#fff 100%);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:gsjText 4s linear infinite}
+.gsj-text{margin:0 auto 20px;max-width:300px;font-size:14px;line-height:1.55;color:rgba(255,255,255,.82)}
+/* glowing Join Now button */
+.gsj-btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px 18px;border-radius:18px;
+  font-size:16.5px;font-weight:800;letter-spacing:.01em;color:#fff;text-decoration:none;cursor:pointer;
+  background:linear-gradient(135deg,#38bdf8 0%,#229ed9 45%,#2563eb 100%);border:1px solid rgba(255,255,255,.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 0 rgba(34,158,217,.7),0 10px 34px rgba(34,158,217,.6);animation:gsjGlow 2s ease-in-out infinite;transition:transform .2s}
+.gsj-btn:hover,.gsj-btn:focus-visible{transform:translateY(-2px) scale(1.02);outline:none}
+.gsj-btn:active{transform:scale(.97)}
+.gsj-btn::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:gsjShine 2.8s ease-in-out infinite}
+.gsj-btn i{font-size:19px}
+.gsj-later{display:inline-block;margin-top:14px;padding:6px 12px;background:none;border:0;color:rgba(255,255,255,.6);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.gsj-later:hover{color:#fff}
+@keyframes gsjSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes gsjSheen{0%{background-position:160% 0}60%,100%{background-position:-60% 0}}
+@keyframes gsjText{to{background-position:220% center}}
+@keyframes gsjRing{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.75);opacity:0}}
+@keyframes gsjShine{0%{left:-60%}55%,100%{left:130%}}
+@keyframes gsjGlow{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 0 rgba(34,158,217,.65),0 10px 30px rgba(34,158,217,.5)}
+  50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 9px rgba(34,158,217,0),0 12px 46px rgba(56,189,248,.95)}}
+@media (min-width:900px){.gsj-wrap{width:440px}.gsj-card{padding:42px 32px 26px}.gsj-title{font-size:26px}.gsj-text{font-size:15px;max-width:340px}}
+@media (prefers-reduced-motion:reduce){.gsj-halo,.gsj-card::before,.gsj-ico::before,.gsj-ico::after,.gsj-title,.gsj-btn,.gsj-btn::after{animation:none!important}}
+</style>
+<script id="gsj-script">
+(function () {
+  var KEY_SEEN = 'gs_join_seen', KEY_CFG = 'gs_join_cfg';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website.onrender.com';
+  var shown = false, root = null;
+
+  function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  function valid(u) { return typeof u === 'string' && /^(https?:\/\/|tg:\/\/)/i.test(u.trim()) && !/YOUR_CHANNEL/i.test(u); }
+
+  function close() {
+    if (!root) return;
+    var r = root; root = null;
+    r.classList.remove('in');
+    document.removeEventListener('keydown', onKey);
+    setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 380);
+  }
+  function onKey(e) { if (e.key === 'Escape') close(); }
+
+  function show(d) {
+    if (shown) return;
+    shown = true; sset(KEY_SEEN, '1');
+    var ov = document.createElement('div');
+    ov.className = 'gsj-ov';
+    ov.innerHTML =
+      '<div class="gsj-wrap" role="dialog" aria-modal="true" aria-label="Join our Telegram channel">' +
+        '<div class="gsj-halo"></div>' +
+        '<div class="gsj-card">' +
+          '<button class="gsj-x" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>' +
+          '<div class="gsj-ico"><i class="fa-brands fa-telegram"></i></div>' +
+          '<h2 class="gsj-title"></h2>' +
+          '<p class="gsj-text"></p>' +
+          '<a class="gsj-btn" target="_blank" rel="noopener"><i class="fa-solid fa-paper-plane"></i><span></span></a>' +
+          '<button class="gsj-later" type="button">Maybe later</button>' +
+        '</div>' +
+      '</div>';
+    var q = function (s) { return ov.querySelector(s); };
+    q('.gsj-title').textContent = d.title || 'Join Our Telegram Channel';
+    q('.gsj-text').textContent = d.text || 'Get new movies, HD download links & instant updates. Join now and never miss a release!';
+    q('.gsj-btn span').textContent = d.button || 'Join Now';
+    q('.gsj-btn').href = d.url.trim();
+    q('.gsj-btn').addEventListener('click', function () { setTimeout(close, 250); });
+    q('.gsj-x').addEventListener('click', close);
+    q('.gsj-later').addEventListener('click', close);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    root = ov;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add('in'); }); });
+    setTimeout(function () { var b = q('.gsj-btn'); if (b && b.focus) try { b.focus({ preventScroll: true }); } catch (e) {} }, 500);
+  }
+
+  function start() {
+    if (sget(KEY_SEEN)) return;                       // once per app-open / browser session
+    var cached = null;
+    try { cached = JSON.parse(localStorage.getItem(KEY_CFG) || 'null'); } catch (e) {}
+    if (cached && cached.on !== false && valid(cached.url)) show(cached);   // instant from last visit
+
+    // channel link comes from site_config.json -> "telegramChannelUrl"
+    fetch(API + '/api/config', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (c) {
+        var d = { url: String(c.telegramChannelUrl || '').trim(), on: c.joinPopupEnabled !== false,
+                  title: c.joinPopupTitle, text: c.joinPopupText, button: c.joinPopupButton };
+        try { localStorage.setItem(KEY_CFG, JSON.stringify(d)); } catch (e) {}
+        if (!shown && d.on && valid(d.url)) show(d);
+        else if (shown && root && valid(d.url)) { var b = root.querySelector('.gsj-btn'); if (b) b.href = d.url; }
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- ===== /Join Now popup ===== -->
+
 </body>
 </html>

@@ -3,12 +3,13 @@ package com.gokustark.movies;
 import android.annotation.SuppressLint;
 import android.app.DownloadManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.View;
 import android.webkit.CookieManager;
-import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -18,6 +19,13 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+
+import java.net.URLDecoder;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -65,7 +73,7 @@ public class MainActivity extends AppCompatActivity {
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
 
                 // Open YouTube trailers, Telegram, or external apps natively
-                if (host.contains("youtube.com") || host.contains("youtu.be") || host.contains("t.me") || url.startsWith("tg:")) {
+                if (host.contains("youtube.com") || host.contains("youtu.be") || host.contains("t.me") || host.contains("telegram.me") || host.contains("telegram.dog") || url.startsWith("tg:")) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));
                         return true;
@@ -88,32 +96,10 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Native High-Speed Android Download Manager Integration
-        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
-            try {
-                DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
-                String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
-                req.setTitle(fileName);
-                req.setDescription("Downloading from " + getString(R.string.app_name));
-                req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
-                String cookies = CookieManager.getInstance().getCookie(url);
-                if (cookies != null) req.addRequestHeader("Cookie", cookies);
-                req.addRequestHeader("User-Agent", userAgent);
-
-                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-                if (dm != null) {
-                    dm.enqueue(req);
-                    Toast.makeText(this, "Downloading: " + fileName, Toast.LENGTH_LONG).show();
-                }
-            } catch (Exception e) {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                } catch (Exception ignored) {
-                    Toast.makeText(this, "Unable to start download", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
+        // DOWNLOAD CLICK -> browser chooser opens, chosen browser downloads automatically.
+        // (Server sends the real file name, so the browser saves it correctly - no ".bin")
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
+                openDownloadInBrowser(url, userAgent, contentDisposition, mimetype));
 
         swipeRefresh.setOnRefreshListener(() -> {
             offlineView.setVisibility(View.GONE);
@@ -126,6 +112,125 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.loadUrl(siteUrl);
+    }
+
+    // ------------------------------------------------------------------
+    // Download handling
+    // ------------------------------------------------------------------
+
+    /** Shows a "choose browser" popup; the browser you pick starts the download automatically. */
+    private void openDownloadInBrowser(String url, String userAgent, String contentDisposition, String mimetype) {
+        try {
+            Uri uri = Uri.parse(url);
+            List<Intent> browserIntents = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+
+            // Find every installed browser (Chrome, Firefox, Brave, Edge, Opera, ...)
+            Intent probe = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com"));
+            probe.addCategory(Intent.CATEGORY_BROWSABLE);
+            List<ResolveInfo> infos = getPackageManager().queryIntentActivities(probe, PackageManager.MATCH_ALL);
+            for (ResolveInfo ri : infos) {
+                if (ri.activityInfo == null) continue;
+                String pkg = ri.activityInfo.packageName;
+                if (pkg == null || pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
+                Intent i = new Intent(Intent.ACTION_VIEW, uri);
+                i.addCategory(Intent.CATEGORY_BROWSABLE);
+                i.setPackage(pkg);
+                browserIntents.add(i);
+            }
+
+            Intent chooser;
+            if (browserIntents.isEmpty()) {
+                chooser = Intent.createChooser(new Intent(Intent.ACTION_VIEW, uri), "Choose browser to download");
+            } else {
+                chooser = Intent.createChooser(browserIntents.remove(0), "Choose browser to download");
+                if (!browserIntents.isEmpty()) {
+                    chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, browserIntents.toArray(new Intent[0]));
+                }
+            }
+            startActivity(chooser);
+            Toast.makeText(this, "Choose a browser - download starts automatically", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            downloadInsideApp(url, userAgent, contentDisposition, mimetype);
+        }
+    }
+
+    /** Fallback only (if no browser can be opened): download inside the app with a correct file name. */
+    private void downloadInsideApp(String url, String userAgent, String contentDisposition, String mimetype) {
+        try {
+            String fileName = resolveFileName(url, contentDisposition);
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+            req.setTitle(fileName);
+            req.setDescription("Downloading from " + getString(R.string.app_name));
+            req.setMimeType(mimeFromName(fileName));
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            String cookies = CookieManager.getInstance().getCookie(url);
+            if (cookies != null) req.addRequestHeader("Cookie", cookies);
+            if (userAgent != null) req.addRequestHeader("User-Agent", userAgent);
+
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm != null) {
+                dm.enqueue(req);
+                Toast.makeText(this, "Downloading: " + fileName, Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Unable to start download", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * Real file name from the server's Content-Disposition header.
+     * (URLUtil.guessFileName() turns every .mkv/.mp4 into ".bin" when the server sends
+     * application/octet-stream, so we read the name ourselves.)
+     */
+    private String resolveFileName(String url, String contentDisposition) {
+        String name = null;
+        try {
+            if (contentDisposition != null) {
+                // filename*=UTF-8''My%20Movie.mkv
+                java.util.regex.Matcher m1 = java.util.regex.Pattern
+                        .compile("filename\\*\\s*=\\s*[^']*''([^;]+)", java.util.regex.Pattern.CASE_INSENSITIVE)
+                        .matcher(contentDisposition);
+                if (m1.find()) {
+                    name = URLDecoder.decode(m1.group(1).trim().replace("\"", ""), "UTF-8");
+                } else {
+                    // filename="My Movie.mkv"
+                    java.util.regex.Matcher m2 = java.util.regex.Pattern
+                            .compile("filename\\s*=\\s*\"?([^\";]+)\"?", java.util.regex.Pattern.CASE_INSENSITIVE)
+                            .matcher(contentDisposition);
+                    if (m2.find()) name = m2.group(1).trim();
+                }
+            }
+        } catch (Exception ignored) {}
+
+        if (name == null || name.isEmpty()) {
+            try {
+                String last = Uri.parse(url).getLastPathSegment();
+                if (last != null && last.contains(".")) name = URLDecoder.decode(last, "UTF-8");
+            } catch (Exception ignored) {}
+        }
+        if (name == null || name.isEmpty()) name = "Movie_" + System.currentTimeMillis() + ".mkv";
+
+        name = name.replaceAll("[\\\\/:*?\"<>|]+", "").trim();
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".bin")) {
+            name = name.substring(0, name.length() - 4) + ".mkv";
+        } else if (!lower.matches(".*\\.(mkv|mp4|avi|webm|mov|m4v|ts|zip|rar|7z|srt|apk)$")) {
+            name = name + ".mkv";
+        }
+        return name;
+    }
+
+    private String mimeFromName(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        if (n.endsWith(".mkv")) return "video/x-matroska";
+        if (n.endsWith(".mp4") || n.endsWith(".m4v")) return "video/mp4";
+        if (n.endsWith(".webm")) return "video/webm";
+        if (n.endsWith(".avi")) return "video/x-msvideo";
+        if (n.endsWith(".mov")) return "video/quicktime";
+        if (n.endsWith(".zip")) return "application/zip";
+        return "application/octet-stream";
     }
 
     @Override
