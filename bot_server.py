@@ -128,6 +128,10 @@ GENRE_MAP = {
     18: "Drama", 99: "Drama", 36: "Drama", 10402: "Drama", 10770: "Drama",
 }
 
+# Extra categories - added IN ADDITION to the main category above (old categories stay unchanged)
+EXTRA_GENRE_MAP = {10751: "Family", 14: "Fantasy", 9648: "Mystery", 12: "Adventure",
+                   10762: "Family", 10765: "Fantasy", 10759: "Adventure"}
+
 DEFAULT_POSTER = "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80"
 DEFAULT_BACKDROP = "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1400&q=80"
 
@@ -147,6 +151,9 @@ def map_genres(genre_ids):
         g = GENRE_MAP.get(gid)
         if g and g not in out:
             out.append(g)
+        x = EXTRA_GENRE_MAP.get(gid)
+        if x and x not in out:
+            out.append(x)
     return out
 
 
