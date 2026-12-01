@@ -112,6 +112,8 @@ stop_index_flag = False
 is_refreshing = False
 MSG_CACHE = {}       # msg_id -> (Message, timestamp)
 REQUEST_COOLDOWN = {}  # ip -> timestamp
+# Prevents duplicate posters when multiple files of the same movie are uploaded at once
+UPSERT_LOCK = asyncio.Lock()
 
 # TMDB Genre IDs -> Website Categories (Includes Crime as its own category!)
 GENRE_MAP = {
@@ -157,6 +159,17 @@ def format_runtime(minutes):
         return ""
     h, m = divmod(minutes, 60)
     return f"{h}h {m:02d}m" if h else f"{m}m"
+
+
+def merge_languages_str(existing_langs: str, new_langs: str) -> str:
+    """Combines language strings like 'Tamil' + 'Tamil + Hindi' without duplicates."""
+    seen = []
+    for raw in (existing_langs or "", new_langs or ""):
+        for part in re.split(r"\s*[+,&/]\s*", raw):
+            p = part.strip()
+            if p and p.lower() not in [s.lower() for s in seen]:
+                seen.append(p)
+    return " + ".join(seen) if seen else "Tamil"
 
 
 async def fetch_tmdb_details(session: aiohttp.ClientSession, title: str, year: str = None):
@@ -339,67 +352,157 @@ async def upsert_movie_entry(message: Message, http_session: aiohttp.ClientSessi
         final_year = tmdb_info["year"] if tmdb_info else (int(year) if year and year.isdigit() else 2026)
         tkey = normalize_title_key(final_title)
 
-        existing_movie = await movies_col.find_one({
-            "$or": [
-                {"title_key": tkey, "year": final_year},
-                {"title_lower": final_title.lower(), "year": final_year},
-                {"title_key": tkey},
-                {"title_lower": final_title.lower()},
-            ]
-        })
-
-        if existing_movie:
-            existing_files = existing_movie.get("files", [])
-            # Skip duplicate quality + size + language
-            if any(
-                f.get("message_id") == message.id or (
-                    (f.get("quality") or "").lower() == quality.lower()
-                    and (f.get("size") or "").lower() == file_size.lower()
-                    and (f.get("language") or "").lower() == languages.lower()
-                )
-                for f in existing_files
-            ):
+        # Lock around DB lookup + insert/update so batch uploads of the same movie
+        # always merge into ONE single poster instead of creating duplicate posters.
+        async with UPSERT_LOCK:
+            if await movies_col.find_one({"$or": dup_checks}):
                 return {"status": "duplicate"}
 
-            await movies_col.update_one(
-                {"_id": existing_movie["_id"]},
-                {"$push": {"files": file_entry}, "$max": {"id": message.id}, "$set": {"title_key": tkey}},
-            )
-            status = "file"
-        else:
-            await movies_col.insert_one(build_movie_doc(message.id, final_title, final_year, tmdb_info, languages, file_entry))
-            status = "new"
+            existing_movie = await movies_col.find_one({
+                "$or": [
+                    {"title_key": tkey, "year": final_year},
+                    {"title_lower": final_title.lower(), "year": final_year},
+                    {"title_key": tkey},
+                    {"title_lower": final_title.lower()},
+                ]
+            })
+
+            if existing_movie:
+                existing_files = existing_movie.get("files", [])
+                # Skip duplicate quality + size + language
+                if any(
+                    f.get("message_id") == message.id or (
+                        (f.get("quality") or "").lower() == quality.lower()
+                        and (f.get("size") or "").lower() == file_size.lower()
+                        and (f.get("language") or "").lower() == languages.lower()
+                    )
+                    for f in existing_files
+                ):
+                    return {"status": "duplicate"}
+
+                merged_langs = merge_languages_str(existing_movie.get("languages", ""), languages)
+                await movies_col.update_one(
+                    {"_id": existing_movie["_id"]},
+                    {
+                        "$push": {"files": file_entry},
+                        "$max": {"id": message.id},
+                        "$set": {"title_key": tkey, "languages": merged_langs},
+                    },
+                )
+                status = "file"
+            else:
+                await movies_col.insert_one(build_movie_doc(message.id, final_title, final_year, tmdb_info, languages, file_entry))
+                status = "new"
         genre = (tmdb_info or {}).get("genre", "Action")
         return {"status": status, "title": final_title, "year": final_year, "quality": quality, "size": file_size, "genre": genre, "language": languages}
 
     # Local JSON fallback
-    db = await get_all_movies(limit=10 ** 6)
-    if any(f.get("message_id") == message.id and f.get("chat_id", DB_CHANNEL_ID) == chat_id for m in db for f in m.get("files", [])):
-        return {"status": "duplicate"}
-
     tmdb_info = await fetch_tmdb_details(http_session, clean_title, year)
     final_title = tmdb_info["title"] if tmdb_info else clean_title
     final_year = tmdb_info["year"] if tmdb_info else (int(year) if year and year.isdigit() else 2026)
     tkey = normalize_title_key(final_title)
-    existing = next((m for m in db if normalize_title_key(m.get("title", "")) == tkey), None)
 
-    if existing:
-        before = len(existing.get("files", []))
-        existing["files"] = dedupe_files_list(existing.get("files", []) + [file_entry])
-        if len(existing["files"]) == before:
+    async with UPSERT_LOCK:
+        db = await get_all_movies(limit=10 ** 6)
+        if any(f.get("message_id") == message.id and f.get("chat_id", DB_CHANNEL_ID) == chat_id for m in db for f in m.get("files", [])):
             return {"status": "duplicate"}
-        existing["id"] = max(existing.get("id", 0), message.id)
-        status = "file"
-    else:
-        doc = build_movie_doc(message.id, final_title, final_year, tmdb_info, languages, file_entry)
-        doc["trendingRank"] = len(db) + 1
-        db.insert(0, doc)
-        status = "new"
 
-    with open(LOCAL_DB_FILE, "w", encoding="utf-8") as f:
-        json.dump(db, f, indent=2, ensure_ascii=False)
+        existing = next((m for m in db if normalize_title_key(m.get("title", "")) == tkey), None)
+
+        if existing:
+            before = len(existing.get("files", []))
+            existing["files"] = dedupe_files_list(existing.get("files", []) + [file_entry])
+            if len(existing["files"]) == before:
+                return {"status": "duplicate"}
+            existing["id"] = max(existing.get("id", 0), message.id)
+            existing["languages"] = merge_languages_str(existing.get("languages", ""), languages)
+            status = "file"
+        else:
+            doc = build_movie_doc(message.id, final_title, final_year, tmdb_info, languages, file_entry)
+            doc["trendingRank"] = len(db) + 1
+            db.insert(0, doc)
+            status = "new"
+
+        with open(LOCAL_DB_FILE, "w", encoding="utf-8") as f:
+            json.dump(db, f, indent=2, ensure_ascii=False)
     genre = (tmdb_info or {}).get("genre", "Action")
     return {"status": status, "title": final_title, "year": final_year, "quality": quality, "size": file_size, "genre": genre, "language": languages}
+
+
+async def run_database_dedupe():
+    """
+    Merges duplicate movie records (same normalized title) into a single poster with all files combined.
+    Only writes to MongoDB when duplicates or missing title_key are actually found.
+    Returns (unique_count, removed_movies, removed_files).
+    """
+    async with UPSERT_LOCK:
+        if movies_col is not None:
+            docs = await movies_col.find({}).to_list(length=None)
+            grouped = {}
+            dirty_keys = set()
+            ids_to_delete = []
+            removed_files = 0
+
+            for doc in docs:
+                key = normalize_title_key(doc.get("title", ""))
+                if not key:
+                    continue
+                if key not in grouped:
+                    grouped[key] = doc
+                    if doc.get("title_key") != key:
+                        dirty_keys.add(key)
+                else:
+                    base = grouped[key]
+                    ids_to_delete.append(doc["_id"])
+                    dirty_keys.add(key)
+                    base["id"] = max(base.get("id", 0), doc.get("id", 0))
+                    base["views"] = int(base.get("views", 0) or 0) + int(doc.get("views", 0) or 0)
+                    base["downloadCount"] = int(base.get("downloadCount", 0) or 0) + int(doc.get("downloadCount", 0) or 0)
+                    base["languages"] = merge_languages_str(base.get("languages", ""), doc.get("languages", ""))
+                    if (not base.get("director") or base.get("director") == "Goku Stark") and doc.get("director") and doc.get("director") != "Goku Stark":
+                        base["director"] = doc["director"]
+                    if "unsplash.com" in (base.get("poster") or "") and doc.get("poster") and "unsplash.com" not in doc["poster"]:
+                        base["poster"] = doc["poster"]
+                    base["files"] = (base.get("files") or []) + (doc.get("files") or [])
+                    merged_genres = list(dict.fromkeys((base.get("genres") or []) + (doc.get("genres") or [])))
+                    if merged_genres:
+                        base["genres"] = merged_genres
+                        base["genre"] = merged_genres[0]
+
+            for key, base in grouped.items():
+                orig_files = base.get("files") or []
+                cleaned_files = dedupe_files_list(orig_files)
+                if len(cleaned_files) != len(orig_files):
+                    removed_files += len(orig_files) - len(cleaned_files)
+                    dirty_keys.add(key)
+                if key in dirty_keys:
+                    await movies_col.update_one(
+                        {"_id": base["_id"]},
+                        {"$set": {
+                            "id": base["id"],
+                            "title_key": key,
+                            "languages": base.get("languages", "Tamil"),
+                            "views": int(base.get("views", 0) or 0),
+                            "downloadCount": int(base.get("downloadCount", 0) or 0),
+                            "director": base.get("director", ""),
+                            "poster": base.get("poster", DEFAULT_POSTER),
+                            "genres": base.get("genres") or [base.get("genre", "Action")],
+                            "genre": (base.get("genres") or [base.get("genre", "Action")])[0],
+                            "files": cleaned_files,
+                        }},
+                    )
+
+            if ids_to_delete:
+                await movies_col.delete_many({"_id": {"$in": ids_to_delete}})
+
+            return len(grouped), len(ids_to_delete), removed_files
+
+        db = await get_all_movies(limit=10 ** 6)
+        cleaned, rem_movies, rem_files = dedupe_movies_list(db)
+        if rem_movies or rem_files:
+            with open(LOCAL_DB_FILE, "w", encoding="utf-8") as f:
+                json.dump(cleaned, f, indent=2, ensure_ascii=False)
+        return len(cleaned), rem_movies, rem_files
 
 
 # ==============================================================================
@@ -735,75 +838,11 @@ async def cmd_dedupe(client: Client, message: Message):
     if not await owner_only(message):
         return
     status_msg = await message.reply_text("🧹 Scanning database for duplicate movies & duplicate files...")
-
-    if movies_col is not None:
-        docs = await movies_col.find({}).to_list(length=None)
-        grouped = {}
-        ids_to_delete = []
-        removed_files = 0
-        updated_docs = 0
-
-        for doc in docs:
-            key = normalize_title_key(doc.get("title", ""))
-            if not key:
-                continue
-            if key not in grouped:
-                grouped[key] = doc
-            else:
-                base = grouped[key]
-                ids_to_delete.append(doc["_id"])
-                base["id"] = max(base.get("id", 0), doc.get("id", 0))
-                base["views"] = int(base.get("views", 0) or 0) + int(doc.get("views", 0) or 0)
-                base["downloadCount"] = int(base.get("downloadCount", 0) or 0) + int(doc.get("downloadCount", 0) or 0)
-                if (not base.get("director") or base.get("director") == "Goku Stark") and doc.get("director") and doc.get("director") != "Goku Stark":
-                    base["director"] = doc["director"]
-                if "unsplash.com" in (base.get("poster") or "") and doc.get("poster") and "unsplash.com" not in doc["poster"]:
-                    base["poster"] = doc["poster"]
-                base["files"] = (base.get("files") or []) + (doc.get("files") or [])
-                merged_genres = list(dict.fromkeys((base.get("genres") or []) + (doc.get("genres") or [])))
-                if merged_genres:
-                    base["genres"] = merged_genres
-                    base["genre"] = merged_genres[0]
-
-        for key, base in grouped.items():
-            before = len(base.get("files") or [])
-            cleaned_files = dedupe_files_list(base.get("files") or [])
-            removed_files += before - len(cleaned_files)
-            await movies_col.update_one(
-                {"_id": base["_id"]},
-                {"$set": {
-                    "id": base["id"],
-                    "title_key": key,
-                    "views": int(base.get("views", 0) or 0),
-                    "downloadCount": int(base.get("downloadCount", 0) or 0),
-                    "director": base.get("director", ""),
-                    "poster": base.get("poster", DEFAULT_POSTER),
-                    "genres": base.get("genres") or [base.get("genre", "Action")],
-                    "genre": (base.get("genres") or [base.get("genre", "Action")])[0],
-                    "files": cleaned_files,
-                }},
-            )
-            updated_docs += 1
-
-        if ids_to_delete:
-            await movies_col.delete_many({"_id": {"$in": ids_to_delete}})
-
-        return await status_msg.edit_text(
-            f"✅ <b>Duplicate Cleanup Complete!</b>\n"
-            f"Unique Movies Kept: <b>{updated_docs}</b>\n"
-            f"Duplicate Movies Merged &amp; Removed: <b>{len(ids_to_delete)}</b>\n"
-            f"Duplicate Files Removed: <b>{removed_files}</b>",
-            parse_mode=enums.ParseMode.HTML,
-        )
-
-    db = await get_all_movies(limit=10 ** 6)
-    cleaned, rem_movies, rem_files = dedupe_movies_list(db)
-    with open(LOCAL_DB_FILE, "w", encoding="utf-8") as f:
-        json.dump(cleaned, f, indent=2, ensure_ascii=False)
+    unique_count, rem_movies, rem_files = await run_database_dedupe()
     await status_msg.edit_text(
         f"✅ <b>Duplicate Cleanup Complete!</b>\n"
-        f"Unique Movies Kept: <b>{len(cleaned)}</b>\n"
-        f"Duplicate Movies Removed: <b>{rem_movies}</b>\n"
+        f"Unique Movies Kept: <b>{unique_count}</b>\n"
+        f"Duplicate Movies Merged &amp; Removed: <b>{rem_movies}</b>\n"
         f"Duplicate Files Removed: <b>{rem_files}</b>",
         parse_mode=enums.ParseMode.HTML,
     )
@@ -1217,9 +1256,14 @@ async def query_movies(q="", lang="", genre="", sort="latest", limit=2000, skip=
         if genre:
             flt["$or"] = [{"genre": genre}, {"genres": genre}]
         cur = movies_col.find(flt, {"_id": 0}).sort([(sort_field, -1), ("id", -1)]).skip(skip).limit(limit)
-        return await cur.to_list(length=limit)
+        movies = await cur.to_list(length=limit)
+        movies, _, _ = dedupe_movies_list(movies)
+        if sort_field != "id":
+            movies.sort(key=lambda m: (m.get(sort_field, 0) or 0, m.get("id", 0)), reverse=True)
+        return movies
 
     movies = await get_all_movies(limit=10 ** 6)
+    movies, _, _ = dedupe_movies_list(movies)
     if q:
         movies = [m for m in movies if q in m.get("title", "").lower()]
     if lang:
@@ -1507,7 +1551,6 @@ async def cmd_installs(client: Client, message: Message):
     )
 
 
-
 async def _get_cached_message(chat_id: int, msg_id: int):
     now = time.time()
     key = (chat_id, msg_id)
@@ -1649,6 +1692,14 @@ async def start_services():
     global user_client
     await bot.start()
     print("GokuStark Telegram Bot Started!")
+
+    # Clean up any existing duplicate posters automatically on startup
+    try:
+        unique_cnt, rem_m, rem_f = await run_database_dedupe()
+        if rem_m or rem_f:
+            print(f"[AUTO-DEDUPE] Merged {rem_m} duplicate posters & {rem_f} duplicate files ({unique_cnt} unique movies).")
+    except Exception as e:
+        print(f"[AUTO-DEDUPE Warning] {e}")
 
     if user_client:
         try:
