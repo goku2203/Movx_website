@@ -612,6 +612,7 @@ async def cmd_help(client: Client, message: Message):
         "<b>Owner Commands</b>\n"
         "/status - Server, DB &amp; sync status\n"
         "/stats - Totals, top downloads, top views, genres\n"
+        "/installs - Android app install stats (/installs test to test log channel)\n"
         "/index [channel_id] - Bulk index 1st &amp; 2nd DB channels (with progress bar)\n"
         "/stop_index - Stop an active bulk index\n"
         "/indexlist [page] - View paginated list of indexed movies\n"
@@ -1495,33 +1496,50 @@ async def handle_app_install(request):
     await installs_save(doc)
 
     if status and LOG_CHANNEL_ID:
-        try:
-            all_docs = await installs_all()
-            total = len(all_docs)
-            today_start = _ist_day_start(now)
-            today_new = sum(1 for d in all_docs if int(d.get("first_seen", 0)) >= today_start)
-            titles = {
-                "new": ("📲 <b>New App Install!</b>", "✅ New Install"),
-                "reinstall": ("♻️ <b>App Re-installed</b>", "♻️ Re-installed"),
-                "update": ("⬆️ <b>App Updated</b>", "⬆️ Updated" + (f" (v{html.escape(prev_version)} → v{html.escape(info['app_version'])})" if prev_version else "")),
-            }
-            head, status_txt = titles[status]
-            text = (
-                f"{head}\n\n"
-                f"📱 <b>Device:</b> {html.escape(info['model'] or 'Unknown')}\n"
-                f"🤖 <b>Android:</b> {html.escape(info['android'] or '?')}" + (f" (SDK {html.escape(info['sdk'])})" if info["sdk"] else "") + "\n"
-                f"📦 <b>App version:</b> {html.escape(info['app_version'] or '?')}\n"
-                f"🌐 <b>Language:</b> {html.escape(info['lang'] or '?')}\n"
-                f"🕒 <b>Time:</b> {_ist_str(now)}\n\n"
-                f"👥 <b>Total installs:</b> {total}\n"
-                f"📅 <b>New today:</b> {today_new}\n"
-                f"📊 <b>Status:</b> {status_txt}"
-            )
-            await bot.send_message(LOG_CHANNEL_ID, text, parse_mode=enums.ParseMode.HTML)
-        except Exception as e:
-            print(f"[INSTALL Alert Error] {e}")
+        all_docs = await installs_all()
+        total = len(all_docs)
+        today_start = _ist_day_start(now)
+        today_new = sum(1 for d in all_docs if int(d.get("first_seen", 0)) >= today_start)
+        titles = {
+            "new": ("📲 <b>New App Install!</b>", "✅ New Install"),
+            "reinstall": ("♻️ <b>App Re-installed</b>", "♻️ Re-installed"),
+            "update": ("⬆️ <b>App Updated</b>", "⬆️ Updated" + (f" (v{html.escape(prev_version)} → v{html.escape(info['app_version'])})" if prev_version else "")),
+        }
+        head, status_txt = titles[status]
+        text = (
+            f"{head}\n\n"
+            f"📱 <b>Device:</b> {html.escape(info['model'] or 'Unknown')}\n"
+            f"🤖 <b>Android:</b> {html.escape(info['android'] or '?')}" + (f" (SDK {html.escape(info['sdk'])})" if info["sdk"] else "") + "\n"
+            f"📦 <b>App version:</b> {html.escape(info['app_version'] or '?')}\n"
+            f"🌐 <b>Language:</b> {html.escape(info['lang'] or '?')}\n"
+            f"🕒 <b>Time:</b> {_ist_str(now)}\n\n"
+            f"👥 <b>Total installs:</b> {total}\n"
+            f"📅 <b>New today:</b> {today_new}\n"
+            f"📊 <b>Status:</b> {status_txt}"
+        )
+        await send_log_alert(text)
 
     return web.json_response({"ok": True, "status": status or "open"}, headers=CORS_HEADERS)
+
+
+_LOG_PEER_READY = False
+
+
+async def send_log_alert(text: str):
+    """Resolves LOG_CHANNEL_ID peer on first send and posts an HTML alert."""
+    global _LOG_PEER_READY
+    if not LOG_CHANNEL_ID:
+        return False, "LOG_CHANNEL_ID is not set"
+    try:
+        if not _LOG_PEER_READY:
+            await bot.get_chat(LOG_CHANNEL_ID)
+            _LOG_PEER_READY = True
+        await bot.send_message(LOG_CHANNEL_ID, text, parse_mode=enums.ParseMode.HTML)
+        return True, "ok"
+    except Exception as e:
+        _LOG_PEER_READY = False
+        print(f"[INSTALL Alert Error] {e}")
+        return False, str(e)
 
 
 @bot.on_message(filters.command("installs") & filters.private)
@@ -1536,6 +1554,31 @@ async def cmd_installs(client: Client, message: Message):
     new_today = sum(1 for d in docs if int(d.get("first_seen", 0)) >= today)
     new_week = sum(1 for d in docs if int(d.get("first_seen", 0)) >= week)
     active_today = sum(1 for d in docs if int(d.get("last_seen", 0)) >= today)
+
+    # /installs test -> sends a live test alert to LOG_CHANNEL_ID right now
+    if len(message.command) > 1 and message.command[1].lower() == "test":
+        sample = (
+            "📲 <b>Test App Install Alert!</b>\n\n"
+            "📱 <b>Device:</b> Test Device\n"
+            "🤖 <b>Android:</b> 14 (SDK 34)\n"
+            "📦 <b>App version:</b> 1.1\n"
+            f"🕒 <b>Time:</b> {_ist_str(now)}\n\n"
+            f"👥 <b>Total installs:</b> {total}\n"
+            f"📅 <b>New today:</b> {new_today}\n"
+            "📊 <b>Status:</b> ✅ Log Channel Connected"
+        )
+        ok, err = await send_log_alert(sample)
+        if ok:
+            return await message.reply_text(
+                f"✅ Test alert sent to log channel (<code>{LOG_CHANNEL_ID}</code>)!",
+                parse_mode=enums.ParseMode.HTML,
+            )
+        return await message.reply_text(
+            f"❌ Failed to send to <code>{LOG_CHANNEL_ID}</code>:\n<code>{html.escape(err)}</code>\n\n"
+            "Check: 1) LOG_CHANNEL_ID starts with -100  2) Bot is Admin with Post Messages permission.",
+            parse_mode=enums.ParseMode.HTML,
+        )
+
     latest = sorted(docs, key=lambda d: int(d.get("first_seen", 0)), reverse=True)[:5]
     lines = "\n".join(
         f"• {html.escape(d.get('model') or 'Unknown')} — {_ist_str(int(d.get('first_seen', 0)))}" for d in latest
@@ -1545,8 +1588,10 @@ async def cmd_installs(client: Client, message: Message):
         f"👥 Total installs: <b>{total}</b>\n"
         f"📅 New today: <b>{new_today}</b>\n"
         f"🗓 Last 7 days: <b>{new_week}</b>\n"
-        f"🟢 Active today: <b>{active_today}</b>\n\n"
-        f"<b>Latest installs</b>\n{lines}",
+        f"🟢 Active today: <b>{active_today}</b>\n"
+        f"📢 Log channel: <code>{LOG_CHANNEL_ID or 'Not set'}</code>\n\n"
+        f"<b>Latest installs</b>\n{lines}\n\n"
+        "Tip: Send <code>/installs test</code> to test log channel alerts.",
         parse_mode=enums.ParseMode.HTML,
     )
 
@@ -1689,9 +1734,18 @@ async def handle_download_stream(request):
 
 
 async def start_services():
-    global user_client
+    global user_client, _LOG_PEER_READY
     await bot.start()
     print("GokuStark Telegram Bot Started!")
+
+    # Warm up LOG_CHANNEL_ID peer cache so install alerts send reliably
+    if LOG_CHANNEL_ID:
+        try:
+            await bot.get_chat(LOG_CHANNEL_ID)
+            _LOG_PEER_READY = True
+            print(f"[LOG-CHANNEL] Connected to {LOG_CHANNEL_ID}")
+        except Exception as e:
+            print(f"[LOG-CHANNEL Warning] Could not resolve {LOG_CHANNEL_ID}: {e}")
 
     # Clean up any existing duplicate posters automatically on startup
     try:
