@@ -4,10 +4,13 @@
     android:layout_height="match_parent"
     android:background="#0B0F19">
 
+    <!-- INTRO SIZE: change 240dp (width + height) to make it smaller / bigger.
+         Small = 160dp, Medium = 240dp, Large = 320dp -->
     <ImageView
         android:id="@+id/splashGif"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_width="240dp"
+        android:layout_height="240dp"
+        android:layout_gravity="center"
         android:scaleType="fitCenter"
         android:contentDescription="@string/app_name" />
 </FrameLayout>

@@ -57,12 +57,16 @@ DB_CHANNEL_IDS = _parse_channel_ids()
 DB_CHANNEL_ID = DB_CHANNEL_IDS[0]
 OWNER_ID = int(os.environ.get("OWNER_ID", "0"))
 ALERT_CHAT_ID = int(os.environ.get("ALERT_CHAT_ID", str(OWNER_ID or 0)))
+# New app-install alerts go here (a log channel / group / your chat). Falls back to ALERT_CHAT_ID.
+_log_raw = os.environ.get("LOG_CHANNEL_ID", "").strip()
+LOG_CHANNEL_ID = int(_log_raw) if re.fullmatch(r"-?\d+", _log_raw) else ALERT_CHAT_ID
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "your_tmdb_api_key")
 PUBLIC_DOMAIN = os.environ.get("PUBLIC_DOMAIN", "http://localhost:8080").rstrip("/")
 MONGO_URI = os.environ.get("MONGO_URI", "")
 
 LOCAL_DB_FILE = "movies_db.json"
 LOCAL_REQUESTS_FILE = "user_requests.json"
+LOCAL_INSTALLS_FILE = "app_installs.json"
 SITE_CONFIG_FILE = "site_config.json"
 LOCAL_OVERRIDES_FILE = "site_overrides.json"
 LOCAL_LOGO_FILE = "custom_logo.bin"
@@ -99,6 +103,7 @@ mongo_client = AsyncIOMotorClient(MONGO_URI) if MONGO_URI else None
 movies_col = mongo_client["cineverse_db"]["movies"] if mongo_client is not None else None
 settings_col = mongo_client["cineverse_db"]["settings"] if mongo_client is not None else None
 requests_col = mongo_client["cineverse_db"]["requests"] if mongo_client is not None else None
+installs_col = mongo_client["cineverse_db"]["installs"] if mongo_client is not None else None
 
 sync_state = {"last_title": None, "last_time": None, "session_added": 0, "session_files": 0}
 alerted_titles = {}
@@ -1352,6 +1357,157 @@ async def handle_user_request(request):
     return web.json_response({"ok": True}, headers=CORS_HEADERS)
 
 
+# ==============================================================================
+# APP INSTALL TRACKING  (Android app -> POST /api/app-install -> Telegram log alert)
+# ==============================================================================
+IST_OFFSET = 5 * 3600 + 30 * 60
+
+
+def _ist_str(ts: float) -> str:
+    return time.strftime("%d %b %Y, %I:%M %p", time.gmtime(ts + IST_OFFSET)) + " IST"
+
+
+def _ist_day_start(ts: float) -> int:
+    t = int(ts) + IST_OFFSET
+    return t - (t % 86400) - IST_OFFSET
+
+
+def _load_local_installs() -> dict:
+    if os.path.exists(LOCAL_INSTALLS_FILE):
+        try:
+            with open(LOCAL_INSTALLS_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+
+def _save_local_installs(data: dict):
+    with open(LOCAL_INSTALLS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+
+
+async def installs_get(iid: str):
+    if installs_col is not None:
+        return await installs_col.find_one({"_id": iid})
+    return _load_local_installs().get(iid)
+
+
+async def installs_save(doc: dict):
+    if installs_col is not None:
+        await installs_col.replace_one({"_id": doc["_id"]}, doc, upsert=True)
+    else:
+        data = _load_local_installs()
+        data[doc["_id"]] = doc
+        _save_local_installs(data)
+
+
+async def installs_all() -> list:
+    if installs_col is not None:
+        return await installs_col.find({}).to_list(length=100000)
+    return list(_load_local_installs().values())
+
+
+def _clean_field(v, n=60) -> str:
+    return re.sub(r"[\x00-\x1f<>]", "", str(v or "")).strip()[:n]
+
+
+async def handle_app_install(request):
+    """Android app calls this on every open. Sends a Telegram log alert for new installs / re-installs / updates."""
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400, headers=CORS_HEADERS)
+
+    iid = str(data.get("id") or "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", iid):
+        return web.json_response({"ok": False, "error": "Bad id"}, status=400, headers=CORS_HEADERS)
+
+    first_launch = bool(data.get("first"))
+    info = {
+        "model": _clean_field(data.get("model")),
+        "android": _clean_field(data.get("android"), 20),
+        "sdk": _clean_field(data.get("sdk"), 6),
+        "app_version": _clean_field(data.get("appVersion"), 20),
+        "lang": _clean_field(data.get("lang"), 20),
+    }
+    now = int(time.time())
+    doc = await installs_get(iid)
+    status = None
+
+    if doc is None:
+        status = "new"
+        doc = {"_id": iid, "first_seen": now, "last_seen": now, "opens": 1, "installs": 1}
+    else:
+        doc["opens"] = int(doc.get("opens", 0)) + 1
+        if first_launch and now - int(doc.get("last_seen", 0)) > 300:
+            status = "reinstall"
+            doc["installs"] = int(doc.get("installs", 1)) + 1
+        elif info["app_version"] and doc.get("app_version") and info["app_version"] != doc.get("app_version"):
+            status = "update"
+        doc["last_seen"] = now
+    prev_version = doc.get("app_version", "")
+    doc.update({k: v for k, v in info.items() if v})
+    await installs_save(doc)
+
+    if status and LOG_CHANNEL_ID:
+        try:
+            all_docs = await installs_all()
+            total = len(all_docs)
+            today_start = _ist_day_start(now)
+            today_new = sum(1 for d in all_docs if int(d.get("first_seen", 0)) >= today_start)
+            titles = {
+                "new": ("📲 <b>New App Install!</b>", "✅ New Install"),
+                "reinstall": ("♻️ <b>App Re-installed</b>", "♻️ Re-installed"),
+                "update": ("⬆️ <b>App Updated</b>", "⬆️ Updated" + (f" (v{html.escape(prev_version)} → v{html.escape(info['app_version'])})" if prev_version else "")),
+            }
+            head, status_txt = titles[status]
+            text = (
+                f"{head}\n\n"
+                f"📱 <b>Device:</b> {html.escape(info['model'] or 'Unknown')}\n"
+                f"🤖 <b>Android:</b> {html.escape(info['android'] or '?')}" + (f" (SDK {html.escape(info['sdk'])})" if info["sdk"] else "") + "\n"
+                f"📦 <b>App version:</b> {html.escape(info['app_version'] or '?')}\n"
+                f"🌐 <b>Language:</b> {html.escape(info['lang'] or '?')}\n"
+                f"🕒 <b>Time:</b> {_ist_str(now)}\n\n"
+                f"👥 <b>Total installs:</b> {total}\n"
+                f"📅 <b>New today:</b> {today_new}\n"
+                f"📊 <b>Status:</b> {status_txt}"
+            )
+            await bot.send_message(LOG_CHANNEL_ID, text, parse_mode=enums.ParseMode.HTML)
+        except Exception as e:
+            print(f"[INSTALL Alert Error] {e}")
+
+    return web.json_response({"ok": True, "status": status or "open"}, headers=CORS_HEADERS)
+
+
+@bot.on_message(filters.command("installs") & filters.private)
+async def cmd_installs(client: Client, message: Message):
+    if not await owner_only(message):
+        return
+    docs = await installs_all()
+    now = time.time()
+    today = _ist_day_start(now)
+    week = today - 6 * 86400
+    total = len(docs)
+    new_today = sum(1 for d in docs if int(d.get("first_seen", 0)) >= today)
+    new_week = sum(1 for d in docs if int(d.get("first_seen", 0)) >= week)
+    active_today = sum(1 for d in docs if int(d.get("last_seen", 0)) >= today)
+    latest = sorted(docs, key=lambda d: int(d.get("first_seen", 0)), reverse=True)[:5]
+    lines = "\n".join(
+        f"• {html.escape(d.get('model') or 'Unknown')} — {_ist_str(int(d.get('first_seen', 0)))}" for d in latest
+    ) or "—"
+    await message.reply_text(
+        "📲 <b>App Installs</b>\n\n"
+        f"👥 Total installs: <b>{total}</b>\n"
+        f"📅 New today: <b>{new_today}</b>\n"
+        f"🗓 Last 7 days: <b>{new_week}</b>\n"
+        f"🟢 Active today: <b>{active_today}</b>\n\n"
+        f"<b>Latest installs</b>\n{lines}",
+        parse_mode=enums.ParseMode.HTML,
+    )
+
+
+
 async def _get_cached_message(chat_id: int, msg_id: int):
     now = time.time()
     key = (chat_id, msg_id)
@@ -1514,6 +1670,7 @@ async def start_services():
     web_app.router.add_post("/api/track-view/{movie_id}", handle_track_view)
     web_app.router.add_post("/api/track-download/{movie_id}", handle_track_download)
     web_app.router.add_post("/api/request", handle_user_request)
+    web_app.router.add_post("/api/app-install", handle_app_install)
     web_app.router.add_get("/download/{msg_id}", handle_download_stream)
 
     runner = web.AppRunner(web_app)

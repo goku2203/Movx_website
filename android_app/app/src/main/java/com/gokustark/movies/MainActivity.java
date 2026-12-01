@@ -7,9 +7,12 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Environment;
 import android.view.View;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -37,6 +40,18 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout offlineView;
     private String siteUrl;
     private long lastBackPress = 0;
+
+    // Order on every app open:  intro -> Update popup (if new version) -> Join Now popup -> website
+    private volatile boolean joinGate = false;          // web "Join Now" popup waits until this is true
+    private UpdateDialog updateDialog;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable gateSafety = () -> { if (updateDialog == null) joinGate = true; };
+
+    /** Small bridge so the website can ask "is it my turn to show the Join Now popup?" */
+    private class AppBridge {
+        @JavascriptInterface
+        public boolean joinReady() { return joinGate; }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -71,6 +86,16 @@ public class MainActivity extends AppCompatActivity {
                 Uri uri = request.getUrl();
                 String url = uri.toString();
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+
+                // Donate button -> upi://pay?... opens the user's payment app (GPay / PhonePe / Paytm / BHIM ...)
+                if (url.startsWith("upi:")) {
+                    try {
+                        startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, uri), "Pay with"));
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "No UPI app found on this phone", Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                }
 
                 // Open YouTube trailers, Telegram, or external apps natively
                 if (host.contains("youtube.com") || host.contains("youtu.be") || host.contains("t.me") || host.contains("telegram.me") || host.contains("telegram.dog") || url.startsWith("tg:")) {
@@ -111,7 +136,37 @@ public class MainActivity extends AppCompatActivity {
             webView.loadUrl(siteUrl);
         });
 
+        webView.addJavascriptInterface(new AppBridge(), "GokuApp");
         webView.loadUrl(siteUrl);
+
+        // --- Update popup (shown right after the intro, before the Join Now popup) ---
+        UpdateManager.ensurePrefetched(this);
+        UpdateManager.whenChecked(this::showUpdateIfAvailable);
+        handler.postDelayed(gateSafety, 30000);   // safety: never block the Join Now popup forever
+    }
+
+    private void showUpdateIfAvailable() {
+        if (isFinishing() || isDestroyed() || updateDialog != null) return;
+        UpdateManager.Info info = UpdateManager.getLatest();
+        if (info == null) { joinGate = true; return; }       // up to date / offline -> go straight to Join Now
+        updateDialog = new UpdateDialog(this, info, () -> {
+            updateDialog = null;
+            joinGate = true;                                  // update popup closed -> Join Now popup can show
+        });
+        updateDialog.show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (updateDialog != null) updateDialog.onResume();    // continue install after "Install unknown apps" allowed
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacks(gateSafety);
+        if (updateDialog != null) { updateDialog.dispose(); updateDialog = null; }
+        super.onDestroy();
     }
 
     // ------------------------------------------------------------------

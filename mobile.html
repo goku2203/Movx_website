@@ -952,6 +952,140 @@ document.addEventListener('DOMContentLoaded', boot);
 })();
 
 </script>
+<!-- ===== GokuStark Donate button (next to dark/light toggle) — opens UPI payment app; UPI ID never shown ===== -->
+<style id="gsd-style">
+.gsd-btn i{color:#ff5c8a;filter:drop-shadow(0 0 6px rgba(255,92,138,.75));animation:gsdBeat 1.8s ease-in-out infinite}
+.gsd-btn:hover i,.gsd-btn:focus-visible i{color:#fff;filter:none}
+.gsd-btn{box-shadow:var(--glass-hi,none),0 0 14px rgba(255,92,138,.28)}
+@keyframes gsdBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.2)}28%{transform:scale(1)}42%{transform:scale(1.14)}70%{transform:scale(1)}}
+.gsd-ov{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 50% 40%,rgba(255,92,138,.18),rgba(3,5,10,.74) 70%);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);opacity:0;transition:opacity .3s;font-family:Inter,system-ui,-apple-system,sans-serif}
+.gsd-ov.in{opacity:1}
+.gsd-card{position:relative;width:min(92vw,380px);padding:34px 24px 24px;border-radius:28px;text-align:center;color:#fff;
+  background:linear-gradient(155deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 55%,rgba(255,255,255,.1));border:1px solid rgba(255,255,255,.28);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 30px 80px rgba(0,0,0,.55),0 0 54px rgba(255,92,138,.35);
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);transform:translateY(24px) scale(.94);transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.gsd-ov.in .gsd-card{transform:none}
+.gsd-x{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;cursor:pointer;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);transition:.2s}
+.gsd-x:hover{background:rgba(255,255,255,.26);box-shadow:0 0 18px rgba(255,255,255,.45);transform:rotate(90deg)}
+.gsd-h{margin:0 0 6px;font-weight:800;font-size:22px;letter-spacing:-.02em}
+.gsd-h i{color:#ff5c8a;filter:drop-shadow(0 0 8px rgba(255,92,138,.9));margin-right:6px}
+.gsd-p{margin:0 auto 16px;max-width:290px;font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.82)}
+.gsd-qr{display:inline-flex;align-items:center;justify-content:center;min-width:216px;min-height:216px;padding:12px;border-radius:20px;background:#fff;box-shadow:0 0 0 4px rgba(255,92,138,.35),0 0 36px rgba(255,92,138,.55)}
+.gsd-qr img,.gsd-qr canvas{display:block;max-width:100%;height:auto}
+.gsd-apps{margin-top:14px;font-size:12px;color:rgba(255,255,255,.62)}
+@media (prefers-reduced-motion:reduce){.gsd-btn i{animation:none}}
+</style>
+<script id="gsd-script">
+(function () {
+  var KEY = 'gs_donate_cfg';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website.onrender.com';
+  var cfg = null, modal = null, qrLoading = null;
+
+  function valid(c) {
+    return !!c && c.on !== false && typeof c.upi === 'string' && !/YOUR/i.test(c.upi) &&
+           /^[A-Za-z0-9._\-]{2,}@[A-Za-z][A-Za-z0-9.\-]{1,}$/.test(c.upi.trim());
+  }
+  // built only at click-time; the UPI ID is never written into the page text
+  function payUrl(c) {
+    var u = 'upi://pay?pa=' + encodeURIComponent(c.upi.trim()) +
+            '&pn=' + encodeURIComponent(c.name || 'GokuStark') +
+            '&tn=' + encodeURIComponent(c.note || 'Support GokuStark') + '&cu=INR';
+    if (c.amount && /^\d+(\.\d{1,2})?$/.test(String(c.amount))) u += '&am=' + c.amount;
+    return u;
+  }
+  function isMobile() {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
+  }
+  function loadQr() {
+    if (window.QRCode) return Promise.resolve();
+    if (qrLoading) return qrLoading;
+    qrLoading = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+      s.onload = res; s.onerror = function () { qrLoading = null; rej(); };
+      document.head.appendChild(s);
+    });
+    return qrLoading;
+  }
+  function closeModal() {
+    if (!modal) return;
+    var m = modal; modal = null;
+    m.classList.remove('in');
+    document.removeEventListener('keydown', onKey);
+    setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 320);
+  }
+  function onKey(e) { if (e.key === 'Escape') closeModal(); }
+
+  function openQr() {
+    if (modal) return;
+    var ov = document.createElement('div');
+    ov.className = 'gsd-ov';
+    ov.innerHTML =
+      '<div class="gsd-card" role="dialog" aria-modal="true" aria-label="Donate">' +
+        '<button class="gsd-x" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>' +
+        '<h2 class="gsd-h"><i class="fa-solid fa-hand-holding-heart"></i>Support GokuStark</h2>' +
+        '<p class="gsd-p">Scan this QR with any UPI app to donate. Thank you for your support!</p>' +
+        '<div class="gsd-qr"><span style="color:#555;font-size:13px">Loading QR…</span></div>' +
+        '<div class="gsd-apps">GPay • PhonePe • Paytm • BHIM</div>' +
+      '</div>';
+    ov.querySelector('.gsd-x').addEventListener('click', closeModal);
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeModal(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov); modal = ov;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add('in'); }); });
+    var box = ov.querySelector('.gsd-qr');
+    loadQr().then(function () {
+      box.innerHTML = '';
+      new QRCode(box, { text: payUrl(cfg), width: 200, height: 200, colorDark: '#111111', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    }).catch(function () {
+      box.innerHTML = '<span style="color:#444;font-size:13px;padding:8px">Please open this page on your phone to donate.</span>';
+    });
+  }
+
+  function onDonate(e) {
+    e.preventDefault(); e.stopPropagation();
+    if (!valid(cfg)) return;
+    if (isMobile()) { location.href = payUrl(cfg); }   // opens GPay / PhonePe / Paytm chooser automatically
+    else { openQr(); }                                  // PC: QR to scan with phone
+  }
+
+  function sync() {
+    var toggles = document.querySelectorAll('[data-act="theme"]');
+    for (var i = 0; i < toggles.length; i++) {
+      var t = toggles[i], prev = t.previousElementSibling;
+      var has = prev && prev.classList && prev.classList.contains('gsd-btn');
+      if (valid(cfg) && !has) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'icon-btn gsd-btn';
+        b.setAttribute('aria-label', 'Donate'); b.title = 'Donate';
+        b.innerHTML = '<i class="fa-solid fa-hand-holding-heart"></i>';
+        b.addEventListener('click', onDonate);
+        t.parentNode.insertBefore(b, t);
+      } else if (!valid(cfg) && has) {
+        prev.parentNode.removeChild(prev);
+      }
+    }
+  }
+
+  function start() {
+    try { cfg = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    sync();
+    fetch(API + '/api/config', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (c) {
+        cfg = { upi: String(c.donateUpiId || '').trim(), name: c.donateName, note: c.donateNote, amount: c.donateAmount, on: c.donateEnabled !== false };
+        try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {}
+        sync();
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- ===== /Donate button ===== -->
+
 <!-- ===== GokuStark "Join Now" popup (glass + glow) — shows right when the site / app opens ===== -->
 <style id="gsj-style">
 .gsj-ov{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;
@@ -1026,7 +1160,24 @@ document.addEventListener('DOMContentLoaded', boot);
   }
   function onKey(e) { if (e.key === 'Escape') close(); }
 
+  // Inside the Android app the order is: intro -> Update popup -> Join Now popup.
+  // The app tells us (GokuApp.joinReady) when the update popup is finished/closed.
+  var latest = null, waiter = null;
+  function gateOpen() {
+    try { return !(window.GokuApp && typeof window.GokuApp.joinReady === 'function') || !!window.GokuApp.joinReady(); }
+    catch (e) { return true; }
+  }
   function show(d) {
+    latest = d;
+    if (shown || waiter) return;
+    if (gateOpen()) { render(latest); return; }
+    waiter = setInterval(function () {
+      if (!gateOpen()) return;
+      clearInterval(waiter); waiter = null;
+      if (latest) render(latest);
+    }, 350);
+  }
+  function render(d) {
     if (shown) return;
     shown = true; sset(KEY_SEEN, '1');
     var ov = document.createElement('div');
@@ -1072,6 +1223,7 @@ document.addEventListener('DOMContentLoaded', boot);
         var d = { url: String(c.telegramChannelUrl || '').trim(), on: c.joinPopupEnabled !== false,
                   title: c.joinPopupTitle, text: c.joinPopupText, button: c.joinPopupButton };
         try { localStorage.setItem(KEY_CFG, JSON.stringify(d)); } catch (e) {}
+        if (!d.on || !valid(d.url)) { latest = null; if (waiter) { clearInterval(waiter); waiter = null; } }
         if (!shown && d.on && valid(d.url)) show(d);
         else if (shown && root && valid(d.url)) { var b = root.querySelector('.gsj-btn'); if (b) b.href = d.url; }
       })

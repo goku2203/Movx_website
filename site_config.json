@@ -19,6 +19,11 @@
   "joinPopupTitle": "Join Our Telegram Channel",
   "joinPopupText": "Get new movies, HD download links & instant updates. Join now and never miss a release!",
   "joinPopupButton": "Join Now",
+  "donateEnabled": true,
+  "donateUpiId": "YOUR_UPI_ID@bank",
+  "donateName": "Goku Stark",
+  "donateNote": "Support GokuStark",
+  "donateAmount": "",
   "directorName": "Goku Stark",
   "announcement": ""
 }

@@ -124,6 +124,7 @@ pip install -r requirements.txt
 | `SECOND_DB_CHANNEL_ID` | ➖ | Extra DB channel |
 | `OWNER_ID` | ✅ | Unga Telegram user ID (admin access) |
 | `ALERT_CHAT_ID` | ➖ | Alerts / requests pogura chat (default: owner) |
+| `LOG_CHANNEL_ID` | ➖ | Android app install alerts pogura log channel/group ID (bot admin-a irukkanum). Illa-na `ALERT_CHAT_ID`-ku pogum |
 | `TMDB_API_KEY` | ✅ | Poster, genre & director data ku |
 | `MONGO_URI` | ✅ | MongoDB connection string |
 | `PUBLIC_DOMAIN` | ✅ | Unga site URL (e.g. `https://yourapp.onrender.com`) |

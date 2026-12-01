@@ -41,3 +41,60 @@ Put your own sound in: `android_app/app/src/main/assets/`
 ## 3) Download button inside the app
 Tapping Download in the app now shows a **"Choose browser to download"** popup. The browser you pick starts the download automatically
 with the correct movie name (no more `.bin` files). If no browser is available, the app falls back to its own downloader (also saves as `.mkv`/`.mp4`, never `.bin`).
+
+
+---
+
+## 4) New install alert -> Telegram log channel
+Whenever someone installs / re-installs / updates the app, your Telegram log channel gets a message:
+device model, Android version, app version, time (IST), **total installs**, **new today** and **status** (New Install / Re-installed / Updated).
+
+**Setup (one time):**
+1. Create a Telegram channel (or group) for logs and add your bot as **Admin** (with post-message permission).
+2. Get the channel ID (looks like `-1001234567890`) — forward a channel message to @userinfobot / @RawDataBot.
+3. Render -> your service -> **Environment** -> add `LOG_CHANNEL_ID` = `-1001234567890` -> Save (service restarts).
+   (If you skip this, alerts go to `ALERT_CHAT_ID` / your owner chat.)
+
+Bot command (owner only): `/installs` -> total installs, new today, last 7 days, active today, latest 5 devices.
+Only anonymous info is sent (no name / phone number). Alerts work only for the new APK (v1.1+).
+
+## 5) Donate button (next to the dark / light toggle)
+Edit **`site_config.json`**:
+```json
+"donateEnabled": true,
+"donateUpiId": "yourname@okaxis",
+"donateName": "Goku Stark",
+"donateNote": "Support GokuStark",
+"donateAmount": "",
+```
+- Phone / app: tap the ❤ icon -> payment app chooser (GPay / PhonePe / Paytm / BHIM) opens automatically.
+- PC: a QR popup opens, scan it with any UPI app.
+- The UPI ID is never shown as text on screen. The icon stays hidden until you replace `YOUR_UPI_ID@bank` with your real UPI ID.
+- `donateAmount` empty = donor types the amount. Put e.g. `"49"` to pre-fill.
+Commit -> Render redeploys -> icon appears on website, PC and app (no APK rebuild needed).
+
+
+---
+
+## 6) In-app AUTO UPDATE (new!)
+Every time the app opens, the order is:
+**1) Intro  ->  2) Update popup (only if a newer version exists)  ->  3) Join Now popup  ->  4) Website**
+- Update popup has a Close (X) button, "Maybe later" and **Update Now**.
+- Update Now = shows size (MB), live progress bar + percent + speed -> then Android installer opens -> user taps Install.
+- If the user closes it, it shows again on the next app open. Once updated, it never shows again.
+
+**How you release an update (nothing else to do):**
+1. (Optional) Edit `android_app/update_notes.txt` -> this text is shown as "What's new" in the popup.
+2. Upload / commit any changed file inside `android_app/` to GitHub.
+3. GitHub Actions builds the APK and publishes `GokuStark.apk` + `update.json` in the **latest-apk** release (about 3-5 min).
+4. Users who open the app after that see the update popup automatically.
+(Changing only website files like mobile.html / pc.html does NOT need an APK update.)
+
+**IMPORTANT - one time only**
+- Old APKs (before this version) have no updater and were signed with a different random key. Everyone must **uninstall the old app and install this new APK once**. After that, all future updates install over the app with the Update button.
+- `android_app/keystore/gokustark.jks` is the app's signing key. **Download a backup copy and never change/delete it.** If it changes, users must uninstall + reinstall again.
+- The GitHub repo must be **public** (or the update files must be reachable without login). If the repo is private the app cannot download updates.
+- First time a user taps Update, Android asks "Allow install unknown apps" for GokuStark -> allow it, press back, and the install continues automatically.
+- Google Play Protect may show "Scan app / Install anyway" for apps outside Play Store. This is normal; tap Install anyway.
+
+**Version numbers** are automatic: every GitHub Actions run = new version (1.<run number>), so you never edit version numbers.

@@ -62,6 +62,8 @@ public class SplashActivity extends AppCompatActivity {
                 .diskCacheStrategy(DiskCacheStrategy.NONE)
                 .into(gifView);
 
+        UpdateManager.prefetch(this);   // check for a new version while the intro plays
+        AppTracker.report(this);   // install / open alert -> Telegram log channel
         playIntroSound();
 
         int waitMs = getResources().getInteger(R.integer.splash_duration_ms);
