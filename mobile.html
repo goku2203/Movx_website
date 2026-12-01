@@ -1238,5 +1238,133 @@ document.addEventListener('DOMContentLoaded', boot);
 </script>
 <!-- ===== /Join Now popup ===== -->
 
+<!-- ===== GokuStark Floating "Download App" glass pill (website only — auto-fetches latest GitHub Release APK) ===== -->
+<style id="gsapp-style">
+.gsapp-wrap{position:fixed;bottom:calc(86px + env(safe-area-inset-bottom,0px));right:12px;z-index:95;display:inline-flex;align-items:center;gap:4px;padding:5px 6px 5px 7px;border-radius:999px;
+  background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.06));
+  border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 10px 30px rgba(0,0,0,.42),0 0 24px rgba(229,9,20,.22);
+  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+  opacity:0;transform:translateY(16px) scale(.94);transition:opacity .38s ease,transform .42s cubic-bezier(.22,1,.36,1),box-shadow .25s ease;
+  font-family:Inter,system-ui,-apple-system,sans-serif;max-width:calc(100vw - 24px)}
+.gsapp-wrap.in{opacity:1;transform:none}
+.gsapp-wrap.out{opacity:0;transform:translateY(14px) scale(.92);pointer-events:none}
+.gsapp-wrap:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 14px 36px rgba(0,0,0,.5),0 0 30px rgba(229,9,20,.34)}
+html[data-theme=light] .gsapp-wrap{background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(255,255,255,.62));
+  border-color:rgba(15,23,42,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 28px rgba(40,55,110,.18),0 0 20px rgba(229,9,20,.14)}
+.gsapp-link{display:inline-flex;align-items:center;gap:8px;padding:3px 6px 3px 2px;color:#fff;text-decoration:none;cursor:pointer;position:relative;overflow:hidden;border-radius:999px}
+html[data-theme=light] .gsapp-link{color:#0f172a}
+.gsapp-ico{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#fff;font-size:14px;
+  background:linear-gradient(135deg,#e50914,#ff6a3d);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 4px 12px rgba(229,9,20,.45);
+  animation:gsappPulse 2.4s ease-in-out infinite}
+.gsapp-txt{display:flex;flex-direction:column;line-height:1.15;padding-right:2px}
+.gsapp-txt b{font-family:'Plus Jakarta Sans',Inter,sans-serif;font-size:12.5px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.gsapp-txt small{font-size:10px;opacity:.78;font-weight:600;white-space:nowrap}
+.gsapp-x{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;
+  color:rgba(255,255,255,.82);font-size:11.5px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);transition:.2s}
+.gsapp-x:hover,.gsapp-x:focus-visible{background:rgba(255,255,255,.24);color:#fff;transform:rotate(90deg);outline:none}
+html[data-theme=light] .gsapp-x{color:#334155;background:rgba(15,23,42,.08);border-color:rgba(15,23,42,.12)}
+html[data-theme=light] .gsapp-x:hover{background:rgba(15,23,42,.16);color:#0f172a}
+@keyframes gsappPulse{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 4px 12px rgba(229,9,20,.45)}50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 18px rgba(255,106,61,.85)}}
+@media (prefers-reduced-motion:reduce){.gsapp-ico{animation:none}}
+</style>
+<script id="gsapp-script">
+(function () {
+  // Website only: never show inside the GokuStark Android App WebView
+  if (window.GokuApp || /;\s*wv\)/i.test(navigator.userAgent)) return;
+  var KEY_DISMISSED = 'gs_app_btn_closed';
+  try { if (sessionStorage.getItem(KEY_DISMISSED)) return; } catch (e) {}
+
+  var GH_REPO = 'goku2203/movx_website';
+  // GitHub official /releases/latest/download/ always points to the newest release APK
+  var FALLBACK_APK = 'https://github.com/' + GH_REPO + '/releases/latest/download/GokuStark.apk';
+  var GH_API = 'https://api.github.com/repos/' + GH_REPO + '/releases/latest';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website.onrender.com';
+
+  var resolvedUrl = FALLBACK_APK;
+  var resolvedName = 'GokuStark.apk';
+  var hasFreshId = false;
+
+  function withCacheBust(url, token) {
+    return url + (url.indexOf('?') > -1 ? '&' : '?') + 'v=' + encodeURIComponent(token);
+  }
+
+  function mount() {
+    if (document.getElementById('gsappFloat')) return;
+    var el = document.createElement('div');
+    el.id = 'gsappFloat';
+    el.className = 'gsapp-wrap';
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', 'Download Android App');
+    el.innerHTML =
+      '<a class="gsapp-link" href="' + withCacheBust(resolvedUrl, Date.now()) + '" download="' + resolvedName + '" rel="noopener">' +
+        '<span class="gsapp-ico"><i class="fa-brands fa-android"></i></span>' +
+        '<span class="gsapp-txt"><b>Download App</b><small id="gsappSub">Latest APK</small></span>' +
+      '</a>' +
+      '<button class="gsapp-x" type="button" aria-label="Close" title="Close"><i class="fa-solid fa-xmark"></i></button>';
+
+    var link = el.querySelector('.gsapp-link');
+    var sub = el.querySelector('#gsappSub');
+
+    // Always ensure a fresh cache-busted direct download URL on click
+    link.addEventListener('click', function () {
+      if (!hasFreshId) {
+        link.href = withCacheBust(resolvedUrl, Date.now());
+      }
+    });
+
+    el.querySelector('.gsapp-x').addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      try { sessionStorage.setItem(KEY_DISMISSED, '1'); } catch (err) {}
+      el.classList.remove('in');
+      el.classList.add('out');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 380);
+    });
+
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('in'); }); });
+
+    // Live check GitHub Releases API -> always gets the exact newest APK + unique asset ID (zero old cache!)
+    fetch(GH_API, { cache: 'no-store', headers: { 'Accept': 'application/vnd.github+json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel || !Array.isArray(rel.assets)) return;
+        var apk = null;
+        for (var i = 0; i < rel.assets.length; i++) {
+          if (/\.apk$/i.test(rel.assets[i].name || '')) { apk = rel.assets[i]; break; }
+        }
+        if (!apk || !apk.browser_download_url) return;
+        resolvedUrl = apk.browser_download_url;
+        resolvedName = apk.name || 'GokuStark.apk';
+        hasFreshId = true;
+        var bustToken = (apk.id || '') + '_' + (apk.updated_at ? Date.parse(apk.updated_at) : Date.now());
+        link.href = withCacheBust(resolvedUrl, bustToken);
+        link.setAttribute('download', resolvedName);
+        if (sub && apk.size > 0) {
+          sub.textContent = 'Latest • ' + (apk.size / 1048576).toFixed(1) + ' MB';
+        }
+      })
+      .catch(function () {});
+
+    // Optional manual override from site_config.json ("appDownloadUrl")
+    fetch(API + '/api/config', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (c) {
+        if (c && typeof c.appDownloadUrl === 'string' && /^https?:\/\//i.test(c.appDownloadUrl.trim())) {
+          resolvedUrl = c.appDownloadUrl.trim();
+          hasFreshId = false;
+          link.href = withCacheBust(resolvedUrl, Date.now());
+        }
+      })
+      .catch(function () {});
+  }
+
+  function start() { setTimeout(mount, 1100); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- ===== /Floating App Download button ===== -->
+
 </body>
 </html>

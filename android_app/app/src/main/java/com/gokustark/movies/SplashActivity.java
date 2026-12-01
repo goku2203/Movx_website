@@ -1,12 +1,29 @@
 package com.gokustark.movies;
 
+import android.animation.Animator;
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Outline;
+import android.graphics.Shader;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
+import android.view.ViewOutlineProvider;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -17,6 +34,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 public class SplashActivity extends AppCompatActivity {
 
@@ -25,14 +44,30 @@ public class SplashActivity extends AppCompatActivity {
      * (first one found is played). Replace it with your own custom sound anytime.
      */
     private static final String[] SOUND_FILES = {
-            "intro_sound.mp3", "intro_sound.ogg", "intro_sound.m4a", "intro_sound.aac", "intro_sound.wav"
+            "intro_sound.wav", "intro_sound.mp3", "intro_sound.ogg", "intro_sound.m4a", "intro_sound.aac"
     };
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final List<Animator> activeAnims = new ArrayList<>();
     private MediaPlayer player;
     private float volume = 1f;
+    private View splashRoot;
+    private boolean navigated = false;
+
+    private final Runnable startExitAnim = () -> {
+        if (splashRoot == null || navigated) return;
+        splashRoot.animate()
+                .alpha(0f)
+                .scaleX(1.06f)
+                .scaleY(1.06f)
+                .setDuration(380)
+                .setInterpolator(new AccelerateDecelerateInterpolator())
+                .start();
+    };
 
     private final Runnable goMain = () -> {
+        if (navigated) return;
+        navigated = true;
         startActivity(new Intent(SplashActivity.this, MainActivity.class));
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         finish();
@@ -43,7 +78,7 @@ public class SplashActivity extends AppCompatActivity {
         @Override
         public void run() {
             if (player == null) return;
-            volume -= 0.15f;
+            volume -= 0.14f;
             if (volume <= 0f) volume = 0f;
             try { player.setVolume(volume, volume); } catch (Exception ignored) {}
             if (volume > 0f) handler.postDelayed(this, 40);
@@ -55,23 +90,190 @@ public class SplashActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
 
+        float d = getResources().getDisplayMetrics().density;
+        splashRoot = findViewById(R.id.splashRoot);
+        View aura = findViewById(R.id.splashAura);
+        View ring1 = findViewById(R.id.splashRing1);
+        View ring2 = findViewById(R.id.splashRing2);
+        FrameLayout logoCard = findViewById(R.id.splashLogoCard);
         ImageView gifView = findViewById(R.id.splashGif);
+        TextView titleView = findViewById(R.id.splashTitle);
+        View accentBar = findViewById(R.id.splashBar);
+        TextView tagView = findViewById(R.id.splashTag);
+
+        // Style ambient crimson radial aura
+        GradientDrawable auraBg = new GradientDrawable();
+        auraBg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        auraBg.setGradientRadius(170 * d);
+        auraBg.setColors(new int[]{0x77E50914, 0x33FF6A3D, 0x0007090E});
+        aura.setBackground(auraBg);
+
+        // Style expanding pulse rings (rounded square matching the logo shape)
+        GradientDrawable ringBg1 = new GradientDrawable();
+        ringBg1.setColor(Color.TRANSPARENT);
+        ringBg1.setCornerRadius(44 * d);
+        ringBg1.setStroke((int) (2 * d), 0xCCE50914);
+        ring1.setBackground(ringBg1);
+
+        GradientDrawable ringBg2 = new GradientDrawable();
+        ringBg2.setColor(Color.TRANSPARENT);
+        ringBg2.setCornerRadius(44 * d);
+        ringBg2.setStroke((int) (1.5f * d), 0xAAFF6A3D);
+        ring2.setBackground(ringBg2);
+
+        // Style logo glass-rim card and clip GIF to smooth rounded corners
+        GradientDrawable cardBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0x26FFFFFF, 0x0AFFFFFF}
+        );
+        cardBg.setCornerRadius(42 * d);
+        cardBg.setStroke((int) (1.5f * d), 0x66FF4D4D);
+        logoCard.setBackground(cardBg);
+
+        gifView.setClipToOutline(true);
+        gifView.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 38 * d);
+            }
+        });
+
+        // Style glowing gradient accent bar
+        GradientDrawable barBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0x00E50914, 0xFFE50914, 0xFFFF6A3D, 0x00FF6A3D}
+        );
+        barBg.setCornerRadius(4 * d);
+        accentBar.setBackground(barBg);
+
+        // Gradient text shader on "GokuStark" (matches website brand gradient)
+        titleView.post(() -> {
+            titleView.getPaint().setShader(new LinearGradient(
+                    0, 0, Math.max(1, titleView.getWidth()), 0,
+                    new int[]{0xFFFFFFFF, 0xFFEF4444, 0xFFF97316, 0xFFFFFFFF},
+                    null, Shader.TileMode.CLAMP
+            ));
+            titleView.invalidate();
+        });
+
         // Loads custom animated GIF from: android_app/app/src/main/assets/intro.gif
         Glide.with(this)
                 .load("file:///android_asset/intro.gif")
                 .diskCacheStrategy(DiskCacheStrategy.NONE)
                 .into(gifView);
 
+        // Start background tasks (unchanged)
         UpdateManager.prefetch(this);   // check for a new version while the intro plays
-        AppTracker.report(this);   // install / open alert -> Telegram log channel
+        AppTracker.report(this);        // install / open alert -> Telegram log channel
         playIntroSound();
 
+        // Run cinematic multi-stage intro animation
+        runIntroAnimations(aura, ring1, ring2, logoCard, titleView, accentBar, tagView, d);
+
         int waitMs = getResources().getInteger(R.integer.splash_duration_ms);
-        handler.postDelayed(fadeOut, Math.max(0, waitMs - 350));
+        handler.postDelayed(fadeOut, Math.max(0, waitMs - 420));
+        handler.postDelayed(startExitAnim, Math.max(0, waitMs - 380));
         handler.postDelayed(goMain, waitMs);
     }
 
-    /** Plays assets/intro_sound.(mp3|ogg|m4a|aac|wav) together with the intro GIF. Silent if no file found. */
+    private void runIntroAnimations(View aura, View ring1, View ring2, View logoCard,
+                                    View titleView, View accentBar, View tagView, float d) {
+        // 1) Logo spring entrance
+        logoCard.setScaleX(0.72f);
+        logoCard.setScaleY(0.72f);
+        logoCard.setAlpha(0f);
+        ObjectAnimator logoIn = ObjectAnimator.ofPropertyValuesHolder(
+                logoCard,
+                PropertyValuesHolder.ofFloat("scaleX", 0.72f, 1.0f),
+                PropertyValuesHolder.ofFloat("scaleY", 0.72f, 1.0f),
+                PropertyValuesHolder.ofFloat("alpha", 0f, 1f)
+        );
+        logoIn.setDuration(680);
+        logoIn.setInterpolator(new OvershootInterpolator(1.18f));
+        trackAnim(logoIn);
+
+        // Subtle breathing pulse after logo settles
+        ObjectAnimator logoPulse = ObjectAnimator.ofPropertyValuesHolder(
+                logoCard,
+                PropertyValuesHolder.ofFloat("scaleX", 1.0f, 1.035f, 1.0f),
+                PropertyValuesHolder.ofFloat("scaleY", 1.0f, 1.035f, 1.0f)
+        );
+        logoPulse.setStartDelay(720);
+        logoPulse.setDuration(1300);
+        logoPulse.setInterpolator(new AccelerateDecelerateInterpolator());
+        trackAnim(logoPulse);
+
+        // 2) Ambient crimson aura bloom
+        aura.setScaleX(0.6f);
+        aura.setScaleY(0.6f);
+        ObjectAnimator auraIn = ObjectAnimator.ofPropertyValuesHolder(
+                aura,
+                PropertyValuesHolder.ofFloat("scaleX", 0.6f, 1.15f),
+                PropertyValuesHolder.ofFloat("scaleY", 0.6f, 1.15f),
+                PropertyValuesHolder.ofFloat("alpha", 0f, 0.95f)
+        );
+        auraIn.setDuration(900);
+        auraIn.setInterpolator(new DecelerateInterpolator());
+        trackAnim(auraIn);
+
+        // 3) Expanding shockwave pulse rings
+        startPulseRing(ring1, 420);
+        startPulseRing(ring2, 920);
+
+        // 4) "GokuStark" brand title + glow bar + tagline glide up
+        titleView.setTranslationY(22 * d);
+        ObjectAnimator titleIn = ObjectAnimator.ofPropertyValuesHolder(
+                titleView,
+                PropertyValuesHolder.ofFloat("translationY", 22 * d, 0f),
+                PropertyValuesHolder.ofFloat("alpha", 0f, 1f)
+        );
+        titleIn.setStartDelay(360);
+        titleIn.setDuration(580);
+        titleIn.setInterpolator(new DecelerateInterpolator(1.8f));
+        trackAnim(titleIn);
+
+        accentBar.setScaleX(0.1f);
+        ObjectAnimator barIn = ObjectAnimator.ofPropertyValuesHolder(
+                accentBar,
+                PropertyValuesHolder.ofFloat("scaleX", 0.1f, 1f),
+                PropertyValuesHolder.ofFloat("alpha", 0f, 1f)
+        );
+        barIn.setStartDelay(560);
+        barIn.setDuration(500);
+        barIn.setInterpolator(new DecelerateInterpolator());
+        trackAnim(barIn);
+
+        tagView.setTranslationY(12 * d);
+        ObjectAnimator tagIn = ObjectAnimator.ofPropertyValuesHolder(
+                tagView,
+                PropertyValuesHolder.ofFloat("translationY", 12 * d, 0f),
+                PropertyValuesHolder.ofFloat("alpha", 0f, 0.85f)
+        );
+        tagIn.setStartDelay(700);
+        tagIn.setDuration(480);
+        tagIn.setInterpolator(new DecelerateInterpolator());
+        trackAnim(tagIn);
+    }
+
+    private void startPulseRing(View ring, long delayMs) {
+        ObjectAnimator a = ObjectAnimator.ofPropertyValuesHolder(
+                ring,
+                PropertyValuesHolder.ofFloat("scaleX", 0.96f, 1.48f),
+                PropertyValuesHolder.ofFloat("scaleY", 0.96f, 1.48f),
+                PropertyValuesHolder.ofFloat("alpha", 0.85f, 0f)
+        );
+        a.setStartDelay(delayMs);
+        a.setDuration(1250);
+        a.setInterpolator(new DecelerateInterpolator());
+        trackAnim(a);
+    }
+
+    private void trackAnim(Animator a) {
+        activeAnims.add(a);
+        a.start();
+    }
+
+    /** Plays assets/intro_sound.(wav|mp3|ogg|m4a|aac) together with the intro animation. Silent if no file found. */
     private void playIntroSound() {
         try {
             String found = null;
@@ -86,8 +288,7 @@ public class SplashActivity extends AppCompatActivity {
             }
             if (found == null) return;
 
-            // copy to cache first (works for every audio format / compression)
-            File tmp = new File(getCacheDir(), "intro_sound_tmp");
+            File tmp = new File(getCacheDir(), "intro_sound_tmp_" + found);
             try (InputStream in = getAssets().open(found); OutputStream out = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[16 * 1024];
                 int n;
@@ -120,8 +321,13 @@ public class SplashActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(startExitAnim);
         handler.removeCallbacks(goMain);
         handler.removeCallbacks(fadeOut);
+        for (Animator a : activeAnims) {
+            try { a.cancel(); } catch (Throwable ignored) {}
+        }
+        activeAnims.clear();
         releasePlayer();
         super.onDestroy();
     }
