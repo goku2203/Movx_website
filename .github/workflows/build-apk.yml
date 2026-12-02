@@ -64,11 +64,17 @@ jobs:
             android_app/update.json
           retention-days: 30
 
+      - name: Refresh Release Date (Reset latest-apk tag)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest-apk --yes --cleanup-tag || true
+
       - name: Publish APK & update.json to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
-          name: GokuStark Android APK (Latest)
+          name: GokuStark Android APK (v1.${{ github.run_number }})
           body: "Direct install-ready GokuStark.apk + update.json — manually published via GitHub Actions."
           files: |
             android_app/GokuStark.apk
