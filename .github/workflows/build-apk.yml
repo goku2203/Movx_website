@@ -1,11 +1,8 @@
 name: Build GokuStark Android APK
 
+# Manual build ONLY — file edit/upload panna automatic-aa build aagathu.
+# GitHub -> Actions -> Build GokuStark Android APK -> "Run workflow" click panna mattum build aagum!
 on:
-  push:
-    branches: [ "main", "master" ]
-    paths:
-      - "android_app/**"
-      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
 jobs:
@@ -72,7 +69,7 @@ jobs:
         with:
           tag_name: latest-apk
           name: GokuStark Android APK (Latest)
-          body: "Direct install-ready GokuStark.apk + update.json — automatically updated by GitHub Actions."
+          body: "Direct install-ready GokuStark.apk + update.json — manually published via GitHub Actions."
           files: |
             android_app/GokuStark.apk
             android_app/update.json
