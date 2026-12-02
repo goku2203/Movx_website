@@ -1,10 +1,8 @@
 package com.gokustark.movies;
 
 import android.animation.Animator;
-import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
-import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -38,6 +36,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SplashActivity extends AppCompatActivity {
+
+    /**
+     * Intro logo image = put intro.png inside android_app/app/src/main/assets/
+     * (also supports .webp / .jpg; falls back to app icon if missing).
+     */
+    private static final String[] IMAGE_FILES = {
+            "intro.png", "intro.webp", "intro.jpg", "intro.jpeg"
+    };
 
     /**
      * Intro sound effect = any ONE of these files inside android_app/app/src/main/assets/
@@ -96,7 +102,7 @@ public class SplashActivity extends AppCompatActivity {
         View ring1 = findViewById(R.id.splashRing1);
         View ring2 = findViewById(R.id.splashRing2);
         FrameLayout logoCard = findViewById(R.id.splashLogoCard);
-        ImageView gifView = findViewById(R.id.splashGif);
+        ImageView logoView = findViewById(R.id.splashGif);
         TextView titleView = findViewById(R.id.splashTitle);
         View accentBar = findViewById(R.id.splashBar);
         TextView tagView = findViewById(R.id.splashTag);
@@ -121,7 +127,7 @@ public class SplashActivity extends AppCompatActivity {
         ringBg2.setStroke((int) (1.5f * d), 0xAAFF6A3D);
         ring2.setBackground(ringBg2);
 
-        // Style logo glass-rim card and clip GIF to smooth rounded corners
+        // Style logo glass-rim card and clip PNG to smooth rounded corners
         GradientDrawable cardBg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{0x26FFFFFF, 0x0AFFFFFF}
@@ -130,8 +136,8 @@ public class SplashActivity extends AppCompatActivity {
         cardBg.setStroke((int) (1.5f * d), 0x66FF4D4D);
         logoCard.setBackground(cardBg);
 
-        gifView.setClipToOutline(true);
-        gifView.setOutlineProvider(new ViewOutlineProvider() {
+        logoView.setClipToOutline(true);
+        logoView.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
                 outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 38 * d);
@@ -156,11 +162,8 @@ public class SplashActivity extends AppCompatActivity {
             titleView.invalidate();
         });
 
-        // Loads custom animated GIF from: android_app/app/src/main/assets/intro.gif
-        Glide.with(this)
-                .load("file:///android_asset/intro.gif")
-                .diskCacheStrategy(DiskCacheStrategy.NONE)
-                .into(gifView);
+        // Loads custom PNG from: android_app/app/src/main/assets/intro.png
+        loadIntroImage(logoView);
 
         // Start background tasks (unchanged)
         UpdateManager.prefetch(this);   // check for a new version while the intro plays
@@ -174,6 +177,34 @@ public class SplashActivity extends AppCompatActivity {
         handler.postDelayed(fadeOut, Math.max(0, waitMs - 420));
         handler.postDelayed(startExitAnim, Math.max(0, waitMs - 380));
         handler.postDelayed(goMain, waitMs);
+    }
+
+    /** Loads assets/intro.png (or .webp/.jpg). Falls back to app launcher icon if not found. */
+    private void loadIntroImage(ImageView target) {
+        String found = null;
+        try {
+            String[] existing = getAssets().list("");
+            if (existing != null) {
+                for (String wanted : IMAGE_FILES) {
+                    for (String e : existing) {
+                        if (e.equalsIgnoreCase(wanted)) {
+                            found = e;
+                            break;
+                        }
+                    }
+                    if (found != null) break;
+                }
+            }
+        } catch (Exception ignored) {}
+
+        if (found != null) {
+            Glide.with(this)
+                    .load("file:///android_asset/" + found)
+                    .diskCacheStrategy(DiskCacheStrategy.NONE)
+                    .into(target);
+        } else {
+            target.setImageResource(R.mipmap.ic_launcher);
+        }
     }
 
     private void runIntroAnimations(View aura, View ring1, View ring2, View logoCard,
