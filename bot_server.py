@@ -291,6 +291,7 @@ def build_movie_doc(message_id, final_title, final_year, tmdb_info, languages, f
     genres = (tmdb_info.get("genres") if tmdb_info else None) or [tmdb_info["genre"] if tmdb_info else "Action"]
     return {
         "id": message_id,
+        "added_at": int(time.time()),
         "title": final_title,
         "title_lower": final_title.lower(),
         "title_key": normalize_title_key(final_title),
