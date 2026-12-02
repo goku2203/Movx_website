@@ -245,7 +245,7 @@ const IS_MOBILE = PLATFORM === 'mobile';
 const IS_APP = IS_MOBILE && !!(window.GokuApp || /;\s*wv\)/i.test(navigator.userAgent));
 if (IS_APP) document.documentElement.classList.add('is-gs-app');
 
-const DEFAULT_API = 'https://movx-website.onrender.com';
+const DEFAULT_API = 'https://movx-website-581h.onrender.com';
 const API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : DEFAULT_API;
 const NEW_TTL_MS = 2 * 24 * 60 * 60 * 1000; // 2 days (48 hours)
 
@@ -978,7 +978,7 @@ document.addEventListener('DOMContentLoaded', boot);
 <script id="gsd-script">
 (function () {
   var KEY = 'gs_donate_cfg';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website.onrender.com';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website-581h.onrender.com';
   var cfg = null, modal = null, qrLoading = null;
   function valid(c) { return !!c && c.on !== false && typeof c.upi === 'string' && !/YOUR/i.test(c.upi) && /^[A-Za-z0-9._\-]{2,}@[A-Za-z][A-Za-z0-9.\-]{1,}$/.test(c.upi.trim()); }
   function payUrl(c) {
@@ -1091,7 +1091,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
 <script id="gsj-script">
 (function () {
   var KEY_SEEN = 'gs_join_seen', KEY_CFG = 'gs_join_cfg';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website.onrender.com';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website-581h.onrender.com';
   var shown = false, root = null;
   function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
@@ -1181,7 +1181,7 @@ html[data-theme=light] .gsapp-x{color:#334155;background:rgba(15,23,42,.08);bord
   var GH_REPO = 'goku2203/movx_website';
   var FALLBACK_APK = 'https://github.com/' + GH_REPO + '/releases/latest/download/GokuStark.apk';
   var GH_API = 'https://api.github.com/repos/' + GH_REPO + '/releases/latest';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website.onrender.com';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website-581h.onrender.com';
   var resolvedUrl = FALLBACK_APK, resolvedName = 'GokuStark.apk', hasFreshId = false;
   function withCacheBust(url, token) { return url + (url.indexOf('?') > -1 ? '&' : '?') + 'v=' + encodeURIComponent(token); }
   function mount() {
