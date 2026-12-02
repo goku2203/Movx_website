@@ -18,6 +18,15 @@ except RuntimeError:
 import aiohttp
 from aiohttp import web
 from pyrogram import Client, filters, enums
+from pyrogram import utils as pyro_utils
+
+def _fixed_get_peer_type(peer_id: int) -> str:
+    s = str(peer_id)
+    if not s.startswith("-"):
+        return "user"
+    return "channel" if s.startswith("-100") else "chat"
+
+pyro_utils.get_peer_type = _fixed_get_peer_type
 from pyrogram.types import Message
 from motor.motor_asyncio import AsyncIOMotorClient
 
