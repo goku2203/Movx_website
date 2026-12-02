@@ -4,16 +4,36 @@
     android:layout_height="match_parent"
     android:background="#0B0F19">
 
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/swipeRefresh"
+    <WebView
+        android:id="@+id/webView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:overScrollMode="never" />
 
-        <WebView
-            android:id="@+id/webView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+    <!-- App-only Frosted Glass Circle Loader (shown while page loads or network is slow) -->
+    <FrameLayout
+        android:id="@+id/glassLoaderWrap"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/glassLoaderOrb"
+            android:layout_width="70dp"
+            android:layout_height="70dp"
+            android:layout_gravity="center">
+
+            <ProgressBar
+                android:id="@+id/glassLoaderSpinner"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                android:indeterminateTint="#FF6A3D" />
+        </FrameLayout>
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/offlineView"

@@ -1,15 +1,19 @@
 package com.gokustark.movies;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.Environment;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -20,8 +24,13 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import java.net.URLDecoder;
 import java.util.ArrayList;
@@ -30,27 +39,27 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
-
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
-    private SwipeRefreshLayout swipeRefresh;
+    private FrameLayout glassLoaderWrap;
     private LinearLayout offlineView;
     private String siteUrl;
     private long lastBackPress = 0;
 
-    // Order on every app open:  intro -> Update popup (if new version) -> Join Now popup -> website
-    private volatile boolean joinGate = false;          // web "Join Now" popup waits until this is true
+    private volatile boolean joinGate = false;
     private UpdateDialog updateDialog;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable gateSafety = () -> { if (updateDialog == null) joinGate = true; };
 
-    /** Small bridge so the website can ask "is it my turn to show the Join Now popup?" */
     private class AppBridge {
         @JavascriptInterface
         public boolean joinReady() { return joinGate; }
+
+        @JavascriptInterface
+        public void notifyNewMovie(String title, String year, String genre, String quality, String lang, int movieId) {
+            NewMovieNotifier.showNotification(MainActivity.this, movieId, title, year, genre, quality, lang);
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -61,9 +70,20 @@ public class MainActivity extends AppCompatActivity {
 
         siteUrl = getString(R.string.website_url);
         webView = findViewById(R.id.webView);
-        swipeRefresh = findViewById(R.id.swipeRefresh);
+        glassLoaderWrap = findViewById(R.id.glassLoaderWrap);
+        FrameLayout glassLoaderOrb = findViewById(R.id.glassLoaderOrb);
         offlineView = findViewById(R.id.offlineView);
         Button retryBtn = findViewById(R.id.retryBtn);
+
+        // Style frosted glass orb for the app-only circle loader
+        float d = getResources().getDisplayMetrics().density;
+        GradientDrawable orbBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0x38FFFFFF, 0x16FFFFFF}
+        );
+        orbBg.setShape(GradientDrawable.OVAL);
+        orbBg.setStroke((int) (1.2f * d), 0x4DFFFFFF);
+        glassLoaderOrb.setBackground(orbBg);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -79,15 +99,27 @@ public class MainActivity extends AppCompatActivity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (newProgress >= 85) {
+                    setGlassLoader(false);
+                }
+            }
+        });
+
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                setGlassLoader(true);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String url = uri.toString();
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
 
-                // Donate button -> upi://pay?... opens the user's payment app (GPay / PhonePe / Paytm / BHIM ...)
                 if (url.startsWith("upi:")) {
                     try {
                         startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, uri), "Pay with"));
@@ -97,7 +129,6 @@ public class MainActivity extends AppCompatActivity {
                     return true;
                 }
 
-                // Open YouTube trailers, Telegram, or external apps natively
                 if (host.contains("youtube.com") || host.contains("youtu.be") || host.contains("t.me") || host.contains("telegram.me") || host.contains("telegram.dog") || url.startsWith("tg:")) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));
@@ -109,49 +140,75 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                swipeRefresh.setRefreshing(false);
+                setGlassLoader(false);
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
-                    swipeRefresh.setRefreshing(false);
+                    setGlassLoader(false);
                     offlineView.setVisibility(View.VISIBLE);
                 }
             }
         });
 
-        // DOWNLOAD CLICK -> browser chooser opens, chosen browser downloads automatically.
-        // (Server sends the real file name, so the browser saves it correctly - no ".bin")
         webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
                 openDownloadInBrowser(url, userAgent, contentDisposition, mimetype));
 
-        swipeRefresh.setOnRefreshListener(() -> {
-            offlineView.setVisibility(View.GONE);
-            webView.reload();
-        });
-
         retryBtn.setOnClickListener(v -> {
             offlineView.setVisibility(View.GONE);
+            setGlassLoader(true);
             webView.loadUrl(siteUrl);
         });
 
         webView.addJavascriptInterface(new AppBridge(), "GokuApp");
-        webView.loadUrl(siteUrl);
 
-        // --- Update popup (shown right after the intro, before the Join Now popup) ---
+        int deepMovieId = getIntent().getIntExtra("open_movie_id", 0);
+        String startUrl = deepMovieId > 0 ? (siteUrl + "/#/movie/" + deepMovieId) : siteUrl;
+        setGlassLoader(true);
+        webView.loadUrl(startUrl);
+
+        // Request Android 13+ notification permission & schedule new movie checker
+        requestNotificationPermissionIfNeeded();
+        NewMovieNotifier.schedule(this);
+        NewMovieNotifier.checkNow(this);
+
         UpdateManager.ensurePrefetched(this);
         UpdateManager.whenChecked(this::showUpdateIfAvailable);
-        handler.postDelayed(gateSafety, 30000);   // safety: never block the Join Now popup forever
+        handler.postDelayed(gateSafety, 30000);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        int deepMovieId = intent.getIntExtra("open_movie_id", 0);
+        if (deepMovieId > 0 && webView != null) {
+            webView.loadUrl(siteUrl + "/#/movie/" + deepMovieId);
+        }
+    }
+
+    private void setGlassLoader(boolean show) {
+        if (glassLoaderWrap == null) return;
+        glassLoaderWrap.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
+            }
+        }
     }
 
     private void showUpdateIfAvailable() {
         if (isFinishing() || isDestroyed() || updateDialog != null) return;
         UpdateManager.Info info = UpdateManager.getLatest();
-        if (info == null) { joinGate = true; return; }       // up to date / offline -> go straight to Join Now
+        if (info == null) { joinGate = true; return; }
         updateDialog = new UpdateDialog(this, info, () -> {
             updateDialog = null;
-            joinGate = true;                                  // update popup closed -> Join Now popup can show
+            joinGate = true;
         });
         updateDialog.show();
     }
@@ -159,7 +216,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (updateDialog != null) updateDialog.onResume();    // continue install after "Install unknown apps" allowed
+        if (updateDialog != null) updateDialog.onResume();
     }
 
     @Override
@@ -169,18 +226,12 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    // ------------------------------------------------------------------
-    // Download handling
-    // ------------------------------------------------------------------
-
-    /** Shows a "choose browser" popup; the browser you pick starts the download automatically. */
     private void openDownloadInBrowser(String url, String userAgent, String contentDisposition, String mimetype) {
         try {
             Uri uri = Uri.parse(url);
             List<Intent> browserIntents = new ArrayList<>();
             Set<String> seen = new HashSet<>();
 
-            // Find every installed browser (Chrome, Firefox, Brave, Edge, Opera, ...)
             Intent probe = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com"));
             probe.addCategory(Intent.CATEGORY_BROWSABLE);
             List<ResolveInfo> infos = getPackageManager().queryIntentActivities(probe, PackageManager.MATCH_ALL);
@@ -210,7 +261,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** Fallback only (if no browser can be opened): download inside the app with a correct file name. */
     private void downloadInsideApp(String url, String userAgent, String contentDisposition, String mimetype) {
         try {
             String fileName = resolveFileName(url, contentDisposition);
@@ -234,23 +284,16 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * Real file name from the server's Content-Disposition header.
-     * (URLUtil.guessFileName() turns every .mkv/.mp4 into ".bin" when the server sends
-     * application/octet-stream, so we read the name ourselves.)
-     */
     private String resolveFileName(String url, String contentDisposition) {
         String name = null;
         try {
             if (contentDisposition != null) {
-                // filename*=UTF-8''My%20Movie.mkv
                 java.util.regex.Matcher m1 = java.util.regex.Pattern
                         .compile("filename\\*\\s*=\\s*[^']*''([^;]+)", java.util.regex.Pattern.CASE_INSENSITIVE)
                         .matcher(contentDisposition);
                 if (m1.find()) {
                     name = URLDecoder.decode(m1.group(1).trim().replace("\"", ""), "UTF-8");
                 } else {
-                    // filename="My Movie.mkv"
                     java.util.regex.Matcher m2 = java.util.regex.Pattern
                             .compile("filename\\s*=\\s*\"?([^\";]+)\"?", java.util.regex.Pattern.CASE_INSENSITIVE)
                             .matcher(contentDisposition);
