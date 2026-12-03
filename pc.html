@@ -526,7 +526,7 @@ function startDownload(id, idx) {
   const dlUrl = resolveDownloadUrl(f);
   toast(`Starting download: "${m.title}" (${f.quality})...`);
   m.downloadCount = (m.downloadCount || 0) + 1;
-  $(`[data-dlcount="${id}"]`).forEach(e => e.textContent = fmtNum(m.downloadCount));
+  $$(`[data-dlcount="${id}"]`).forEach(e => e.textContent = fmtNum(m.downloadCount));
   if (dlUrl) {
     if (IS_APP && window.GokuApp && typeof window.GokuApp.downloadMovie === 'function') {
       try { window.GokuApp.downloadMovie(dlUrl); } catch (e) { window.location.assign(dlUrl); }
