@@ -1,4 +1,4 @@
-✨ 𝗚𝗹𝗮𝘀𝘀 𝗝𝗼𝗶𝗻 𝗡𝗼𝘄 popup + animated button
-⚡ 𝗔𝗽𝗽 𝗚𝗹𝗮𝘀𝘀 𝗟𝗼𝗮𝗱𝗲𝗿 (no top bar/pull)
-🆕 𝟮-𝗗𝗮𝘆 𝗡𝗘𝗪 sticker auto-hide
-🔔 𝗡𝗲𝘄 𝗠𝗼𝘃𝗶𝗲 𝗡𝗼𝘁𝗶𝗳𝗶𝗰𝗮𝘁𝗶𝗼𝗻𝘀 + bug fixes
+⬇️ 𝗗𝗼𝘄𝗻𝗹𝗼𝗮𝗱 𝗙𝗶𝘅: Direct downloads fixed & faster
+⚡ 𝗦𝗺𝗼𝗼𝘁𝗵 & 𝗙𝗮𝘀𝘁 𝗔𝗽𝗽: 60fps smooth scrolling boost
+🚀 𝗜𝗻𝘀𝘁𝗮𝗻𝘁 𝗢𝗽𝗲𝗻: Fast cache loading on startup
+🛠️ 𝗦𝘁𝗮𝗯𝗶𝗹𝗶𝘁𝘆: Server & performance bug fixes
