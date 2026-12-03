@@ -507,16 +507,32 @@ function refreshWatchButtons(id) {
     else b.innerHTML = saved ? '<i class="fa-solid fa-check" style="color:var(--green)"></i><span>In My List</span>' : `<i class="fa-solid fa-plus"></i><span>${esc(S.cfg.heroWatchlistButton)}</span>`;
   });
 }
+function resolveDownloadUrl(f) {
+  if (!f) return '';
+  if (f.message_id) {
+    return `${API}/download/${f.message_id}` + (f.chat_id ? `?chat=${f.chat_id}` : '');
+  }
+  const raw = String(f.url || '').trim();
+  if (!raw || raw.startsWith('#')) return '';
+  if (/\/download\//i.test(raw)) {
+    return raw.replace(/^https?:\/\/[^/]+(?=\/download\/)/i, API);
+  }
+  return raw;
+}
 function startDownload(id, idx) {
   const m = S.byId.get(id); if (!m) return;
   const f = (m.files || [])[idx]; if (!f) return;
   closeModal();
+  const dlUrl = resolveDownloadUrl(f);
   toast(`Starting download: "${m.title}" (${f.quality})...`);
   m.downloadCount = (m.downloadCount || 0) + 1;
-  $$(`[data-dlcount="${id}"]`).forEach(e => e.textContent = fmtNum(m.downloadCount));
-  if (f.url && !String(f.url).startsWith('#')) {
-    const a = document.createElement('a'); a.href = f.url; a.setAttribute('download', ''); a.style.display = 'none';
-    document.body.appendChild(a); a.click(); a.remove();
+  $(`[data-dlcount="${id}"]`).forEach(e => e.textContent = fmtNum(m.downloadCount));
+  if (dlUrl) {
+    if (IS_APP && window.GokuApp && typeof window.GokuApp.downloadMovie === 'function') {
+      try { window.GokuApp.downloadMovie(dlUrl); } catch (e) { window.location.assign(dlUrl); }
+    } else {
+      window.location.assign(dlUrl);
+    }
   } else fetch(`${API}/api/track-download/${id}`, { method: 'POST' }).catch(() => {});
   const k = S.downloads.findIndex(d => d.id === id && d.quality === f.quality);
   const rec = { id, quality: f.quality, size: f.size, idx, ts: Date.now() };

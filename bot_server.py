@@ -1292,6 +1292,25 @@ async def query_movies(q="", lang="", genre="", sort="latest", limit=2000, skip=
     return movies[skip:skip + limit]
 
 
+def _live_base_url(request) -> str:
+    if PUBLIC_DOMAIN and "localhost" not in PUBLIC_DOMAIN:
+        return PUBLIC_DOMAIN.rstrip("/")
+    proto = request.headers.get("X-Forwarded-Proto", request.scheme or "https")
+    return f"{proto}://{request.host}".rstrip("/")
+
+
+def _normalize_download_urls(movies, base_url: str):
+    for m in movies:
+        for f in (m.get("files") or []):
+            mid = f.get("message_id")
+            if mid:
+                cid = f.get("chat_id")
+                f["url"] = f"{base_url}/download/{mid}" + (f"?chat={cid}" if cid else "")
+            elif f.get("url") and "/download/" in str(f["url"]):
+                f["url"] = re.sub(r"^https?://[^/]+(?=/download/)", base_url, str(f["url"]))
+    return movies
+
+
 async def handle_get_movies(request):
     def num(name, default, lo, hi):
         try:
@@ -1307,6 +1326,7 @@ async def handle_get_movies(request):
         limit=num("limit", 2000, 1, 5000),
         skip=num("skip", 0, 0, 10 ** 6),
     )
+    _normalize_download_urls(movies, _live_base_url(request))
     return web.json_response(movies, headers={**CORS_HEADERS, "Cache-Control": "no-cache"})
 
 
@@ -1321,6 +1341,7 @@ async def handle_get_movie(request):
         doc = next((m for m in await get_all_movies(limit=10 ** 6) if m.get("id") == movie_id), None)
     if not doc:
         return web.json_response({"error": "not found"}, status=404, headers=CORS_HEADERS)
+    _normalize_download_urls([doc], _live_base_url(request))
     return web.json_response(doc, headers=CORS_HEADERS)
 
 
@@ -1619,7 +1640,14 @@ async def _get_cached_message(chat_id: int, msg_id: int):
     cached = MSG_CACHE.get(key)
     if cached and now - cached[1] < 600:
         return cached[0]
-    msg = await bot.get_messages(chat_id, msg_id)
+    try:
+        msg = await bot.get_messages(chat_id, msg_id)
+    except Exception:
+        try:
+            await bot.get_chat(chat_id)
+        except Exception:
+            pass
+        msg = await bot.get_messages(chat_id, msg_id)
     if len(MSG_CACHE) > 200:
         MSG_CACHE.clear()
     MSG_CACHE[key] = (msg, now)
@@ -1652,8 +1680,12 @@ async def handle_download_stream(request):
         except Exception:
             pass
 
-    message = await _get_cached_message(chat_id, msg_id)
-    media = message.video or message.document
+    try:
+        message = await _get_cached_message(chat_id, msg_id)
+    except Exception as e:
+        print(f"[DOWNLOAD Error] chat={chat_id} msg={msg_id}: {e}")
+        return web.Response(status=502, text="Telegram file temporarily unavailable. Please retry.")
+    media = (message.video or message.document) if message else None
     if not media:
         return web.Response(status=404, text="File not found in Telegram channel.")
 
@@ -1681,7 +1713,7 @@ async def handle_download_stream(request):
     content_length = (end - start) + 1 if file_size > 0 else 0
     headers = {
         "Content-Type": "application/octet-stream",
-        "Content-Disposition": f'attachment; filename="{safe_name}"',
+        "Content-Disposition": f'attachment; filename="{safe_name.encode("ascii", "ignore").decode() or f"Movie_{msg_id}{ext}"}"; filename*=UTF-8\'\'{aiohttp.helpers.quote(safe_name)}',
         "Accept-Ranges": "bytes",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-cache",
@@ -1754,6 +1786,14 @@ async def start_services():
     global user_client, _LOG_PEER_READY
     await bot.start()
     print("GokuStark Telegram Bot Started!")
+
+    # Warm up DB_CHANNEL_IDS peer cache so /download works immediately after deploy
+    for cid in DB_CHANNEL_IDS:
+        try:
+            await bot.get_chat(cid)
+            print(f"[DB-CHANNEL] Connected to {cid}")
+        except Exception as e:
+            print(f"[DB-CHANNEL Warning] Could not resolve {cid}: {e}")
 
     # Warm up LOG_CHANNEL_ID peer cache so install alerts send reliably
     if LOG_CHANNEL_ID:

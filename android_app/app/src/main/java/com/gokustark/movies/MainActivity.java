@@ -56,6 +56,14 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public boolean joinReady() { return joinGate; }
 
+        /** Instant native download bridge called directly by the website Download button */
+        @JavascriptInterface
+        public void downloadMovie(String url) {
+            if (url == null || url.trim().isEmpty()) return;
+            final String cleanUrl = url.trim();
+            runOnUiThread(() -> openDownloadInBrowser(cleanUrl, null, null, null));
+        }
+
         @JavascriptInterface
         public void notifyNewMovie(String title, String year, String genre, String quality, String lang, int movieId) {
             NewMovieNotifier.showNotification(MainActivity.this, movieId, title, year, genre, quality, lang);
@@ -85,16 +93,25 @@ public class MainActivity extends AppCompatActivity {
         orbBg.setStroke((int) (1.2f * d), 0x4DFFFFFF);
         glassLoaderOrb.setBackground(orbBg);
 
+        // Hardware acceleration + smooth scrolling for Android App
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setAllowFileAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setSupportZoom(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(false);
+        }
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
@@ -102,7 +119,7 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
-                if (newProgress >= 85) {
+                if (newProgress >= 75) {
                     setGlassLoader(false);
                 }
             }
@@ -119,6 +136,13 @@ public class MainActivity extends AppCompatActivity {
                 Uri uri = request.getUrl();
                 String url = uri.toString();
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                String path = uri.getPath() != null ? uri.getPath().toLowerCase() : "";
+
+                // Direct movie download link -> open browser chooser immediately (no WebView lag)
+                if (path.contains("/download/")) {
+                    openDownloadInBrowser(url, null, null, null);
+                    return true;
+                }
 
                 if (url.startsWith("upi:")) {
                     try {
@@ -168,7 +192,6 @@ public class MainActivity extends AppCompatActivity {
         setGlassLoader(true);
         webView.loadUrl(startUrl);
 
-        // Request Android 13+ notification permission & schedule new movie checker
         requestNotificationPermissionIfNeeded();
         NewMovieNotifier.schedule(this);
         NewMovieNotifier.checkNow(this);
@@ -216,7 +239,14 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (webView != null) webView.onResume();
         if (updateDialog != null) updateDialog.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) webView.onPause();
+        super.onPause();
     }
 
     @Override

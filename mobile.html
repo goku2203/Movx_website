@@ -205,6 +205,11 @@ html:not([data-theme=light]) #bottomnav{background:rgba(18,24,40,.6)}
 /* App-only: hide top progress bar, disable pull-to-refresh bounce, show frosted glass circle loader */
 html.is-gs-app,html.is-gs-app body{overscroll-behavior-y:none}
 html.is-gs-app #progress{display:none!important}
+/* App-only 60fps smooth scrolling & fast GPU compositing */
+html.is-gs-app .card{animation:none!important;content-visibility:auto;contain-intrinsic-size:250px;transform:translateZ(0)}
+html.is-gs-app .card .bl,html.is-gs-app .card .tl .pill,html.is-gs-app .card .mini-btn{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(10,12,20,.78)!important}
+html.is-gs-app .poster img{transition:opacity .22s ease!important}
 #gsAppLoader{position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .26s ease}
 #gsAppLoader.show{opacity:1}
 .gs-loader-orb{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;
@@ -472,6 +477,7 @@ async function sync({ manual = false, silent = false } = {}) {
     rebuild(map);
     const sig = live.length + ':' + (live[0] ? live[0].id : 0) + ':' + live.reduce((a, m) => a + (m.downloadCount || 0), 0);
     const changed = sig !== S.sig; S.sig = sig; S.loaded = true; S.lastSync = Date.now();
+    if (IS_APP && live.length) { try { localStorage.setItem('gs_app_movies_v1', JSON.stringify(live.slice(0, 100))); } catch (e) {} }
     if (manual) toast(`Synced ${live.length} movies${fresh.length ? ` (+${fresh.length} new)` : ''}`);
     if (changed && S.ready) { if (window.scrollY < 200) softRefresh(); else S.pending = true; }
     return true;
@@ -508,16 +514,32 @@ function refreshWatchButtons(id) {
     else b.innerHTML = saved ? '<i class="fa-solid fa-check" style="color:var(--green)"></i><span>In My List</span>' : `<i class="fa-solid fa-plus"></i><span>${esc(S.cfg.heroWatchlistButton)}</span>`;
   });
 }
+function resolveDownloadUrl(f) {
+  if (!f) return '';
+  if (f.message_id) {
+    return `${API}/download/${f.message_id}` + (f.chat_id ? `?chat=${f.chat_id}` : '');
+  }
+  const raw = String(f.url || '').trim();
+  if (!raw || raw.startsWith('#')) return '';
+  if (/\/download\//i.test(raw)) {
+    return raw.replace(/^https?:\/\/[^/]+(?=\/download\/)/i, API);
+  }
+  return raw;
+}
 function startDownload(id, idx) {
   const m = S.byId.get(id); if (!m) return;
   const f = (m.files || [])[idx]; if (!f) return;
   closeModal();
+  const dlUrl = resolveDownloadUrl(f);
   toast(`Starting download: "${m.title}" (${f.quality})...`);
   m.downloadCount = (m.downloadCount || 0) + 1;
-  $$(`[data-dlcount="${id}"]`).forEach(e => e.textContent = fmtNum(m.downloadCount));
-  if (f.url && !String(f.url).startsWith('#')) {
-    const a = document.createElement('a'); a.href = f.url; a.setAttribute('download', ''); a.style.display = 'none';
-    document.body.appendChild(a); a.click(); a.remove();
+  $(`[data-dlcount="${id}"]`).forEach(e => e.textContent = fmtNum(m.downloadCount));
+  if (dlUrl) {
+    if (IS_APP && window.GokuApp && typeof window.GokuApp.downloadMovie === 'function') {
+      try { window.GokuApp.downloadMovie(dlUrl); } catch (e) { window.location.assign(dlUrl); }
+    } else {
+      window.location.assign(dlUrl);
+    }
   } else fetch(`${API}/api/track-download/${id}`, { method: 'POST' }).catch(() => {});
   const k = S.downloads.findIndex(d => d.id === id && d.quality === f.quality);
   const rec = { id, quality: f.quality, size: f.size, idx, ts: Date.now() };
@@ -937,7 +959,16 @@ window.addEventListener('scroll', () => {
 
 async function boot() {
   applyTheme(); applyConfig({}); updateBadges();
-  $('#app').innerHTML = skeleton('');
+  if (IS_APP) {
+    try {
+      const cached = JSON.parse(localStorage.getItem('gs_app_movies_v1') || 'null');
+      if (Array.isArray(cached) && cached.length) {
+        rebuild(new Map(cached.map(m => [m.id, m])));
+        S.loaded = true; S.ready = true; S.lastHash = location.hash; render();
+      }
+    } catch (e) {}
+  }
+  if (!S.ready) $('#app').innerHTML = skeleton('');
   progress(35);
   const wake = setTimeout(() => { if (!S.loaded) $('#app').innerHTML = skeleton('Waking up the server… this can take up to a minute on free hosting.'); }, 4500);
   await Promise.all([loadConfig(), sync({ silent: true })]);
