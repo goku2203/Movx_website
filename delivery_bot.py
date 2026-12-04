@@ -16,10 +16,10 @@ from pyrogram.types import (
 
 # ==============================================================================
 # GOKUSTARK 2ND TELEGRAM BOT (FILE DELIVERY BOT)
-# - Separate standalone module imported by bot_server.py (or runnable standalone)
 # - Commands: ONLY /start, /help, /admin
 # - Sends > 1 GB movies directly from DB Channel (0 MB Render bandwidth!)
 # - Auto-deletes delivered files after 5 hours (customizable in /admin)
+# - /admin is locked strictly to OWNER_ID from Render Environment Variables
 # ==============================================================================
 
 DELIVERY_BOT_TOKEN = os.environ.get("DELIVERY_BOT_TOKEN", "").strip()
@@ -32,7 +32,9 @@ DEFAULT_SETTINGS = {
     "direct_limit_gb": 1.0,         # <= 1.0 GB direct download, > 1.0 GB via 2nd bot
     "protect_content": False,       # Toggle forward/save protection
     "show_join_btn": True,          # Show Telegram Channel button under file
+    "custom_channel_url": "",       # Optional custom channel URL override
     "custom_caption": "",           # Optional custom footer under delivered files
+    "custom_warning": "",           # Optional custom auto-delete warning text
     "welcome_text": (
         "🎬 <b>Welcome to GokuStark File Bot!</b>\n\n"
         "Tap any <b>Telegram</b> download button on our Website or Android App "
@@ -44,7 +46,7 @@ DEFAULT_SETTINGS = {
 
 _bot_client = None
 _bot_username = DELIVERY_BOT_USERNAME_ENV
-_owner_id = 0
+_owner_id = int(os.environ.get("OWNER_ID", "0") or 0)
 _db_channel_ids = []
 _settings_col = None
 _deletes_col = None
@@ -54,6 +56,7 @@ _delete_tasks = set()
 
 
 def _make_delivery_client(api_id: int, api_hash: str, token: str) -> Client:
+    """Creates Pyrogram client for the 2nd delivery bot."""
     kwargs = {"api_id": api_id, "api_hash": api_hash, "bot_token": token}
     sig = inspect.signature(Client.__init__)
     if "workers" in sig.parameters:
@@ -61,7 +64,15 @@ def _make_delivery_client(api_id: int, api_hash: str, token: str) -> Client:
     return Client("gokustark_delivery_bot", **kwargs)
 
 
+def _is_owner(uid: int) -> bool:
+    """Checks if user matches OWNER_ID configured in Render Environment Variables."""
+    env_owner = int(os.environ.get("OWNER_ID", "0") or 0)
+    owner = _owner_id or env_owner
+    return bool(owner and uid == owner)
+
+
 async def load_delivery_settings() -> dict:
+    """Loads custom settings from MongoDB or local JSON fallback."""
     global _settings_cache
     data = dict(DEFAULT_SETTINGS)
     try:
@@ -79,6 +90,7 @@ async def load_delivery_settings() -> dict:
 
 
 async def save_delivery_settings():
+    """Persists custom settings to MongoDB or local JSON fallback."""
     try:
         if _settings_col is not None:
             await _settings_col.update_one(
@@ -151,7 +163,7 @@ def _schedule_delete(chat_id: int, msg_ids: list, delete_at: int):
 
 
 async def _resume_pending_deletes():
-    """Resumes any pending 5-hour auto-deletes if Render restarted."""
+    """Resumes any pending 5-hour auto-deletes after a Render restart."""
     items = []
     try:
         if _deletes_col is not None:
@@ -184,22 +196,28 @@ def _admin_text() -> str:
     lim_txt = f"{lim:.1f} GB" if lim > 0 else "0 GB (All Telegram)"
     prot = "ON 🔒" if s.get("protect_content") else "OFF 🔓"
     join_b = "ON ✅" if s.get("show_join_btn", True) else "OFF ❌"
-    cap = html.escape(s.get("custom_caption") or "Default")
+    cap = html.escape((s.get("custom_caption") or "")[:60] or "Default (Original)")
+    ch_url = html.escape(s.get("custom_channel_url") or "From site_config.json")
     return (
-        "⚙️ <b>GokuStark 2nd Bot — Custom Settings</b>\n\n"
+        "⚙️ <b>GokuStark 2nd Bot — Admin Custom Settings</b>\n\n"
         f"🤖 Bot: <code>@{html.escape(_bot_username or 'unknown')}</code>\n"
         f"👥 Total Users: <b>{len(s.get('users') or [])}</b>\n"
         f"📦 Files Delivered: <b>{int(s.get('delivered_count', 0))}</b>\n"
-        f"⏳ Active Auto-Delete Queue: <b>{len(_delete_tasks)}</b>\n\n"
-        f"⏱ <b>Auto-Delete Time:</b> {h}\n"
+        f"⏳ Pending Auto-Deletes: <b>{len(_delete_tasks)}</b>\n\n"
+        f"⏱ <b>Auto-Delete Timer:</b> {h}\n"
         f"📏 <b>Direct Download Limit:</b> {lim_txt}\n"
         f"🔒 <b>Forward Protection:</b> {prot}\n"
         f"📢 <b>Channel Join Button:</b> {join_b}\n"
+        f"🔗 <b>Join URL:</b> {ch_url}\n"
         f"📝 <b>Custom Caption:</b> {cap}\n\n"
-        "<i>Text commands inside /admin:</i>\n"
-        "• <code>/admin caption Your footer text</code> (or <code>off</code>)\n"
-        "• <code>/admin welcome Your welcome text</code>\n"
-        "• <code>/admin delete 5</code> (set exact hours, 0 = OFF)"
+        "<b>Custom Commands (Owner Only):</b>\n"
+        "• <code>/admin delete 5</code> — Set auto-delete hours (0 = OFF)\n"
+        "• <code>/admin limit 1.0</code> — Set direct GB limit (0 = All TG)\n"
+        "• <code>/admin caption Your text</code> — Custom file caption (or <code>off</code>)\n"
+        "• <code>/admin welcome Your text</code> — Custom /start welcome (or <code>reset</code>)\n"
+        "• <code>/admin warning Your text</code> — Custom delete warning (or <code>reset</code>)\n"
+        "• <code>/admin channel https://t.me/...</code> — Custom join URL (or <code>reset</code>)\n"
+        "• <code>/admin broadcast Your message</code> — Send notice to all bot users"
     )
 
 
@@ -219,6 +237,7 @@ def _admin_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton(f"📢 Join Btn: {join_b}", callback_data="dbot_toggle_join"),
         ],
         [
+            InlineKeyboardButton("♻️ Reset Defaults", callback_data="dbot_reset"),
             InlineKeyboardButton("🔄 Refresh Stats", callback_data="dbot_refresh"),
         ],
     ])
@@ -227,16 +246,39 @@ def _admin_keyboard() -> InlineKeyboardMarkup:
 async def _get_join_button():
     if not _settings_cache.get("show_join_btn", True):
         return None
-    url = ""
-    try:
-        if _site_config_getter:
-            cfg = await _site_config_getter()
-            url = str(cfg.get("telegramChannelUrl") or "").strip()
-    except Exception:
-        pass
+    url = str(_settings_cache.get("custom_channel_url") or "").strip()
+    if not url:
+        try:
+            if _site_config_getter:
+                cfg = await _site_config_getter()
+                url = str(cfg.get("telegramChannelUrl") or "").strip()
+        except Exception:
+            pass
     if url and url.startswith(("http://", "https://", "tg://")):
         return InlineKeyboardMarkup([[InlineKeyboardButton("📢 Join GokuStark Channel", url=url)]])
     return None
+
+
+def _parse_dl_payload(payload: str):
+    """
+    Parses deep-link payloads safely:
+      - dl_-1003862770726_12345  -> (-1003862770726, 12345)
+      - dl_1003862770726_12345   -> (-1003862770726, 12345)
+      - dl_12345                 -> (DB_CHANNEL_IDS[0], 12345)
+    """
+    p = (payload or "").strip()
+    m = re.fullmatch(r"dl_(-?\d+)_(\d+)", p)
+    if m:
+        cid = int(m.group(1))
+        mid = int(m.group(2))
+        if cid > 0 and str(cid).startswith("100"):
+            cid = -cid
+        return cid, mid
+    m2 = re.fullmatch(r"dl_(\d+)", p)
+    if m2:
+        cid = _db_channel_ids[0] if _db_channel_ids else 0
+        return cid, int(m2.group(1))
+    return None, None
 
 
 def _register_handlers(app: Client):
@@ -246,7 +288,7 @@ def _register_handlers(app: Client):
             users.append(uid)
             asyncio.create_task(save_delivery_settings())
 
-    # 1) /start (handles both welcome AND deep-link file delivery: /start dl_<chat>_<msg>)
+    # 1) /start (Welcome + Deep-link movie file delivery)
     @app.on_message(filters.command("start") & filters.private)
     async def cmd_start(client: Client, message: Message):
         uid = message.from_user.id if message.from_user else 0
@@ -254,16 +296,9 @@ def _register_handlers(app: Client):
 
         payload = message.command[1].strip() if len(message.command) > 1 else ""
         if payload.startswith("dl_"):
-            m = re.fullmatch(r"dl_(-?d+)_(d+)", payload)
-            if m:
-                src_chat = int(m.group(1))
-                src_msg = int(m.group(2))
-            else:
-                m2 = re.fullmatch(r"dl_(d+)", payload)
-                if not m2:
-                    return await message.reply_text("❌ Invalid download link. Please try again from the website.")
-                src_chat = _db_channel_ids[0] if _db_channel_ids else 0
-                src_msg = int(m2.group(1))
+            src_chat, src_msg = _parse_dl_payload(payload)
+            if not src_chat or not src_msg:
+                return await message.reply_text("❌ Invalid download link. Please try again from the website.")
 
             if _db_channel_ids and src_chat not in _db_channel_ids:
                 return await message.reply_text("❌ Unauthorized file source.")
@@ -297,10 +332,14 @@ def _register_handlers(app: Client):
 
                 hours = float(_settings_cache.get("auto_delete_hours", 5))
                 if hours > 0:
-                    warn_msg = await message.reply_text(
+                    custom_warn = (_settings_cache.get("custom_warning") or "").strip()
+                    warn_text = custom_warn.replace("{hours}", _fmt_hours(hours)) if custom_warn else (
                         f"⏳ <b>Auto-Delete Notice:</b>\n"
                         f"This movie file will be automatically deleted in <b>{_fmt_hours(hours)}</b>.\n"
-                        "Please download it now or forward it to your <b>Saved Messages</b>!",
+                        "Please download it now or forward it to your <b>Saved Messages</b>!"
+                    )
+                    warn_msg = await message.reply_text(
+                        warn_text,
                         parse_mode=enums.ParseMode.HTML,
                         quote=True,
                     )
@@ -347,25 +386,42 @@ def _register_handlers(app: Client):
         )
         await message.reply_text(text, parse_mode=enums.ParseMode.HTML)
 
-    # 3) /admin (Owner-only custom settings)
+    # 3) /admin (Owner-only custom settings — uses Render OWNER_ID)
     @app.on_message(filters.command("admin") & filters.private)
     async def cmd_admin(client: Client, message: Message):
         uid = message.from_user.id if message.from_user else 0
-        if not _owner_id or uid != _owner_id:
+        if not _is_owner(uid):
             return await message.reply_text("🔒 Unauthorized: Admin only command.")
 
-        # Support quick custom text updates via /admin caption|welcome|delete
         if len(message.command) >= 3:
             sub = message.command[1].lower()
             val = message.text.split(None, 2)[2].strip()
+
             if sub == "caption":
-                _settings_cache["custom_caption"] = "" if val.lower() == "off" else val
+                _settings_cache["custom_caption"] = "" if val.lower() in ("off", "reset", "none") else val
                 await save_delivery_settings()
                 return await message.reply_text("✅ Custom caption updated! Send /admin to view.")
+
             if sub == "welcome":
-                _settings_cache["welcome_text"] = val
+                _settings_cache["welcome_text"] = DEFAULT_SETTINGS["welcome_text"] if val.lower() == "reset" else val
                 await save_delivery_settings()
                 return await message.reply_text("✅ Welcome message updated! Send /admin to view.")
+
+            if sub == "warning":
+                _settings_cache["custom_warning"] = "" if val.lower() in ("off", "reset", "none") else val
+                await save_delivery_settings()
+                return await message.reply_text("✅ Auto-delete warning message updated! Send /admin to view.")
+
+            if sub == "channel":
+                if val.lower() in ("off", "reset", "none"):
+                    _settings_cache["custom_channel_url"] = ""
+                elif val.startswith(("http://", "https://", "tg://")):
+                    _settings_cache["custom_channel_url"] = val
+                else:
+                    return await message.reply_text("Usage: /admin channel https://t.me/your_channel (or reset)")
+                await save_delivery_settings()
+                return await message.reply_text("✅ Custom channel link updated! Send /admin to view.")
+
             if sub == "delete":
                 try:
                     hrs = max(0.0, min(float(val), 168.0))
@@ -374,6 +430,32 @@ def _register_handlers(app: Client):
                     return await message.reply_text(f"✅ Auto-delete timer set to {_fmt_hours(_settings_cache['auto_delete_hours'])}!")
                 except ValueError:
                     return await message.reply_text("Usage: /admin delete <hours>  (e.g. /admin delete 5 or 0 for OFF)")
+
+            if sub == "limit":
+                try:
+                    gb = max(0.0, min(float(val), 10.0))
+                    _settings_cache["direct_limit_gb"] = round(gb, 2)
+                    await save_delivery_settings()
+                    return await message.reply_text(
+                        f"✅ Direct download limit set to {gb:.1f} GB!" if gb > 0 else "✅ Mode set to All Telegram (0 GB direct)!"
+                    )
+                except ValueError:
+                    return await message.reply_text("Usage: /admin limit <gb>  (e.g. /admin limit 1.0 or 0)")
+
+            if sub == "broadcast":
+                users = list(_settings_cache.get("users") or [])
+                if not users:
+                    return await message.reply_text("No bot users to broadcast yet.")
+                status_msg = await message.reply_text(f"📣 Broadcasting to {len(users)} users...")
+                ok = fail = 0
+                for target_uid in users:
+                    try:
+                        await client.send_message(target_uid, val, parse_mode=enums.ParseMode.HTML)
+                        ok += 1
+                    except Exception:
+                        fail += 1
+                    await asyncio.sleep(0.06)
+                return await status_msg.edit_text(f"✅ Broadcast complete!\nSent: <b>{ok}</b> • Failed: <b>{fail}</b>", parse_mode=enums.ParseMode.HTML)
 
         await message.reply_text(
             _admin_text(),
@@ -384,7 +466,7 @@ def _register_handlers(app: Client):
     @app.on_callback_query(filters.regex(r"^dbot_"))
     async def on_admin_callback(client: Client, cb: CallbackQuery):
         uid = cb.from_user.id if cb.from_user else 0
-        if not _owner_id or uid != _owner_id:
+        if not _is_owner(uid):
             return await cb.answer("Admin only!", show_alert=True)
 
         action = cb.data
@@ -410,8 +492,17 @@ def _register_handlers(app: Client):
             _settings_cache["show_join_btn"] = not bool(_settings_cache.get("show_join_btn", True))
             await save_delivery_settings()
             await cb.answer(f"Join Button: {'ON' if _settings_cache['show_join_btn'] else 'OFF'}")
+        elif action == "dbot_reset":
+            keep_users = _settings_cache.get("users", [])
+            keep_count = _settings_cache.get("delivered_count", 0)
+            _settings_cache.clear()
+            _settings_cache.update(DEFAULT_SETTINGS)
+            _settings_cache["users"] = keep_users
+            _settings_cache["delivered_count"] = keep_count
+            await save_delivery_settings()
+            await cb.answer("Settings reset to defaults (5h delete, 1.0 GB limit)!")
         else:
-            await cb.answer("Refreshed!")
+            await cb.answer("Stats refreshed!")
 
         try:
             await cb.message.edit_text(
@@ -435,7 +526,7 @@ async def start_delivery_bot(
     """Starts the 2nd Telegram Bot alongside bot_server.py if DELIVERY_BOT_TOKEN is set."""
     global _bot_client, _bot_username, _owner_id, _db_channel_ids, _settings_col, _deletes_col, _site_config_getter
 
-    _owner_id = owner_id
+    _owner_id = owner_id or int(os.environ.get("OWNER_ID", "0") or 0)
     _db_channel_ids = list(db_channel_ids or [])
     _settings_col = settings_col
     _deletes_col = deletes_col
@@ -459,7 +550,7 @@ async def start_delivery_bot(
     except Exception as e:
         print(f"[DELIVERY-BOT] Started (username lookup warning: {e})")
 
-    # Register ONLY the 3 requested commands in Telegram menu
+    # Register ONLY the 3 commands in Telegram menu
     try:
         await _bot_client.set_bot_commands([
             BotCommand("start", "Start GokuStark File Bot"),
@@ -469,7 +560,7 @@ async def start_delivery_bot(
     except Exception:
         pass
 
-    # Warm up DB channels so copy_message works instantly
+    # Warm up DB channels so copy_message works immediately
     for cid in _db_channel_ids:
         try:
             await _bot_client.get_chat(cid)
