@@ -30,6 +30,7 @@ pyro_utils.get_peer_type = _fixed_get_peer_type
 from pyrogram.types import Message
 from motor.motor_asyncio import AsyncIOMotorClient
 
+import delivery_bot
 from name_cleaner import (
     clean_movie_info,
     clean_movie_title,
@@ -964,6 +965,7 @@ async def get_site_config() -> dict:
             cfg = json.load(f)
     overrides = await load_overrides()
     cfg.update({k: v for k, v in overrides.items() if not k.startswith("_")})
+    cfg.update(delivery_bot.get_public_config())
     return cfg
 
 
@@ -1794,6 +1796,21 @@ async def start_services():
             print(f"[DB-CHANNEL] Connected to {cid}")
         except Exception as e:
             print(f"[DB-CHANNEL Warning] Could not resolve {cid}: {e}")
+
+    # Start 2nd Telegram Delivery Bot (separate delivery_bot.py) if DELIVERY_BOT_TOKEN is set
+    try:
+        deletes_col = mongo_client["cineverse_db"]["delivery_deletes"] if mongo_client is not None else None
+        await delivery_bot.start_delivery_bot(
+            api_id=API_ID,
+            api_hash=API_HASH,
+            owner_id=OWNER_ID,
+            db_channel_ids=DB_CHANNEL_IDS,
+            settings_col=settings_col,
+            deletes_col=deletes_col,
+            site_config_getter=get_site_config,
+        )
+    except Exception as e:
+        print(f"[DELIVERY-BOT Startup Error] {e}")
 
     # Warm up LOG_CHANNEL_ID peer cache so install alerts send reliably
     if LOG_CHANNEL_ID:

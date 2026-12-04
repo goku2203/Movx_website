@@ -56,7 +56,7 @@ code{background:var(--card2);padding:1px 6px;border-radius:6px;font-size:.9em}
 .btn-green{color:#fff;background:linear-gradient(135deg,rgba(5,150,105,.95),rgba(16,185,129,.9));border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 26px rgba(5,150,105,.32)}
 .btn-glass{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 html[data-theme=light] .d-main .btn-glass{background:var(--glass2);color:var(--text);border-color:var(--glass-b)}
-.btn-ghost{background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--glass-hi)}.btn-tg{background:#229ed9;color:#fff}
+.btn-ghost{background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--glass-hi)}.btn-tg{color:#fff;background:linear-gradient(135deg,rgba(34,158,217,.95),rgba(56,189,248,.9));border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 26px rgba(34,158,217,.32)}.file-ico.tg{background:rgba(34,158,217,.16);color:#38bdf8;border-color:rgba(56,189,248,.3)}.size.tg{color:#38bdf8;background:rgba(34,158,217,.14)}
 .icon-btn{width:40px;height:40px;border-radius:13px;background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--glass-hi);display:inline-flex;align-items:center;justify-content:center;flex:none;transition:.2s}
 .icon-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
 .link{color:var(--accent);font-weight:600;font-size:13.5px}
@@ -514,6 +514,25 @@ function refreshWatchButtons(id) {
     else b.innerHTML = saved ? '<i class="fa-solid fa-check" style="color:var(--green)"></i><span>In My List</span>' : `<i class="fa-solid fa-plus"></i><span>${esc(S.cfg.heroWatchlistButton)}</span>`;
   });
 }
+function parseSizeGb(sizeStr) {
+  const m = String(sizeStr || '').match(/([\d.]+)\s*(tb|gb|mb|kb)/i);
+  if (!m) return 0;
+  const v = parseFloat(m[1]) || 0, u = m[2].toLowerCase();
+  return u === 'tb' ? v * 1024 : u === 'gb' ? v : u === 'mb' ? v / 1024 : v / (1024 * 1024);
+}
+function useTelegramBot(f) {
+  const botUser = String(S.cfg.deliveryBotUsername || '').trim().replace(/^@/, '');
+  if (!botUser || !f || !f.message_id) return false;
+  const limit = S.cfg.directLimitGb != null ? Number(S.cfg.directLimitGb) : 1.0;
+  if (limit <= 0) return true;
+  return parseSizeGb(f.size) > limit;
+}
+function resolveTelegramUrl(f) {
+  const botUser = String(S.cfg.deliveryBotUsername || '').trim().replace(/^@/, '');
+  if (!botUser || !f || !f.message_id) return '';
+  const payload = f.chat_id ? `dl_${f.chat_id}_${f.message_id}` : `dl_${f.message_id}`;
+  return `https://t.me/${encodeURIComponent(botUser)}?start=${payload}`;
+}
 function resolveDownloadUrl(f) {
   if (!f) return '';
   if (f.message_id) {
@@ -530,11 +549,15 @@ function startDownload(id, idx) {
   const m = S.byId.get(id); if (!m) return;
   const f = (m.files || [])[idx]; if (!f) return;
   closeModal();
-  const dlUrl = resolveDownloadUrl(f);
-  toast(`Starting download: "${m.title}" (${f.quality})...`);
+  const viaTg = useTelegramBot(f);
+  const dlUrl = viaTg ? resolveTelegramUrl(f) : resolveDownloadUrl(f);
+  toast(viaTg ? `Opening Telegram Bot for "${m.title}" (${f.quality})...` : `Starting download: "${m.title}" (${f.quality})...`);
   m.downloadCount = (m.downloadCount || 0) + 1;
   $$(`[data-dlcount="${id}"]`).forEach(e => e.textContent = fmtNum(m.downloadCount));
-  if (dlUrl) {
+  if (viaTg && dlUrl) {
+    fetch(`${API}/api/track-download/${id}`, { method: 'POST' }).catch(() => {});
+    window.location.assign(dlUrl);
+  } else if (dlUrl) {
     if (IS_APP && window.GokuApp && typeof window.GokuApp.downloadMovie === 'function') {
       try { window.GokuApp.downloadMovie(dlUrl); } catch (e) { window.location.assign(dlUrl); }
     } else {
@@ -737,10 +760,13 @@ function renderList(kind) {
 }
 function fileRow(m, i) {
   const f = m.files[i];
-  return `<div class="file-row"><div class="file-ico"><i class="fa-solid fa-film"></i></div>
-    <div class="file-main"><b>${esc(f.quality)}</b><small class="muted">${esc(f.language || m.languages || '')}</small></div>
-    <span class="size">${esc(f.size)}</span>
-    <button class="btn btn-green sm" data-act="dl" data-id="${m.id}" data-i="${i}" aria-label="Download ${esc(f.quality)}"><i class="fa-solid fa-download"></i><span>Download</span></button></div>`;
+  const tg = useTelegramBot(f);
+  const hrs = Number(S.cfg.autoDeleteHours != null ? S.cfg.autoDeleteHours : 5);
+  const sub = esc(f.language || m.languages || '') + (tg && hrs > 0 ? ` • Auto-deletes in ${hrs}h` : '');
+  return `<div class="file-row"><div class="file-ico ${tg ? 'tg' : ''}"><i class="${tg ? 'fa-brands fa-telegram' : 'fa-solid fa-film'}"></i></div>
+    <div class="file-main"><b>${esc(f.quality)}</b><small class="muted">${sub}</small></div>
+    <span class="size ${tg ? 'tg' : ''}">${esc(f.size)}</span>
+    <button class="btn ${tg ? 'btn-tg' : 'btn-green'} sm" data-act="dl" data-id="${m.id}" data-i="${i}" aria-label="${tg ? 'Get in Telegram' : 'Download'} ${esc(f.quality)}"><i class="${tg ? 'fa-brands fa-telegram' : 'fa-solid fa-download'}"></i><span>${tg ? 'Telegram' : 'Download'}</span></button></div>`;
 }
 function renderMovie(m) {
   const saved = S.watchlist.includes(m.id), rt = runtimeOf(m), cast = castOf(m), nf = (m.files || []).length;
