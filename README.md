@@ -1,9 +1,9 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&height=250&section=header&color=0:7C3AED,50:38BDF8,100:FF5C8A&text=GokuStark&fontSize=72&fontColor=FFFFFF&fontAlignY=38&animation=fadeIn&desc=Telegram%20Bot%20%7C%20Movie%20Website%20%7C%20Android%20App&descSize=20&descAlignY=60" width="100%" alt="GokuStark banner"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&height=250&section=header&color=0:7C3AED,50:38BDF8,100:FF5C8A&text=GokuStark&fontSize=72&fontColor=FFFFFF&fontAlignY=38&animation=fadeIn&desc=Telegram%20Bots%20%7C%20Movie%20Website%20%7C%20Android%20App&descSize=20&descAlignY=60" width="100%" alt="GokuStark banner"/>
 
 <a href="#-about">
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&duration=3200&pause=1000&color=38BDF8&center=true&vCenter=true&width=760&height=50&lines=Fast+Direct+4K+%26+HD+Downloads;Latest+%26+Trending+Movies;Powered+by+Telegram+%2B+MongoDB;Website+%7C+PC+%7C+Android+App+with+Auto+Update" alt="Fast Direct 4K & HD Downloads - Latest & Trending Movies - Powered by Telegram + MongoDB"/>
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&duration=3200&pause=1000&color=38BDF8&center=true&vCenter=true&width=760&height=50&lines=Fast+Direct+4K+%26+HD+Downloads;Latest+%26+Trending+Movies;Powered+by+Telegram+%2B+MongoDB;Website+%7C+PC+%7C+Android+App+with+Auto+Update;2nd+File+Bot+for+Big+1GB%2B+Movies" alt="Fast Direct 4K & HD Downloads - Latest & Trending Movies - Powered by Telegram + MongoDB"/>
 </a>
 
 <br/>
@@ -32,12 +32,12 @@
 
 ## ✨ About
 
-**GokuStark** oru **Telegram bot + movie website + Android app** combo. Telegram channel la irukkura movies-ah bot **auto-index** pannum, **TMDB** la irundhu poster, genre, director fetch pannum, apparam website la **stream & download** panna vechidum — ellam oru server la. Android app-um irukku: **intro + sound**, **auto-update**, **install alerts** ellam built-in.
+**GokuStark** oru **Telegram bots + movie website + Android app** combo. Telegram channel la irukkura movies-ah bot **auto-index** pannum, **TMDB** la irundhu poster, genre, director fetch pannum, apparam website la **stream & download** panna vechidum — ellam oru server la. Android app-um irukku: **intro + sound**, **auto-update**, **new movie notifications**, **install alerts** ellam built-in. 1 GB-ku mela irukkura big movies-ku **2nd Telegram File Bot** direct-a file anuppum (Render bandwidth use aagaadhu).
 
 <div align="center">
 
 ```text
- 📢 Telegram Channel  ──►  🤖 Bot (Index + Clean)  ──►  🗄️ MongoDB  ──►  🌐 Website / 📱 Android App  ──►  ⬇️ Fast Download
+ 📢 Telegram Channel  ──►  🤖 Bot (Index + Clean)  ──►  🗄️ MongoDB  ──►  🌐 Website / 📱 Android App  ──►  ⬇️ Fast Download  (≤ 1 GB direct  |  > 1 GB via 🤖 File Bot)
 ```
 
 </div>
@@ -53,11 +53,12 @@
 ### 🌐 Website
 - 🎬 Latest & Trending movies grid
 - 🔍 Instant search
-- 🗂️ Multi-genre categories (Action, Comedy, Romance, Crime, Horror, Thriller, Sci-Fi, Animation...)
+- 🗂️ Multi-genre categories (Action, Comedy, Romance, Crime, Horror, Thriller, Sci-Fi, Animation, **Family, Fantasy, Mystery, Adventure**...)
 - 👁️ Live **Views** badge on posters
 - 🏆 **Top Views** sort option
 - 🎭 Real **Director** from TMDB credits
 - ⬇️ Auto **quality selector** popup on Download
+- ⚡ **Smart downloads**: ≤ 1 GB direct browser download, > 1 GB Telegram **File Bot** vazhiya
 - ❤️ **My List** (saved in your browser)
 - 📝 **Request / Report** tab → direct Telegram ku
 - 📱 Separate **Mobile** & **PC** layouts (auto-detect)
@@ -79,7 +80,14 @@
 - 📣 Announcements to website
 - 🔔 Request notifications to owner
 - 📲 **App install alerts** → log channel (New Install / Re-installed / Updated + total count)
+- 🍿 Matching **Family / Fantasy / Mystery / Adventure** genres TMDB la irundhu auto map
 - 🔒 Owner-only admin commands
+
+### 📦 2nd File Delivery Bot (`delivery_bot.py`)
+- 📤 1 GB-ku mela irukkura movies DB channel la irundhu **direct** user ku anuppum (Render bandwidth = 0 MB)
+- 🗑️ Anuppina file **auto-delete** (default 5 hours, `/admin` la maathalam)
+- ⚙️ Owner-only **`/admin`** panel: auto-delete hours, direct limit, forward/save protect, Join button, custom caption / warning / welcome text
+- 🔒 Commands: `/start`, `/help`, `/admin` mattum
 
 </td>
 </tr>
@@ -93,25 +101,28 @@
 
 | | |
 |---|---|
-| 🎞️ **Intro + Sound** | Open panna udane intro GIF + custom sound effect (`assets/intro_sound.mp3`) |
+| 🎞️ **Intro + Sound** | Open panna udane animated intro (`assets/intro.png`) + custom sound effect (`assets/intro_sound.wav`) |
 | 🔄 **Auto Update** | Puthu version vandha **Update popup** → size (MB), live **progress bar**, speed → install |
 | 🧭 **Open order** | Intro → Update popup → Join Now popup → Website |
 | ⬇️ **Smart Downloads** | Download click panna browser chooser, correct movie name (no `.bin`) |
+| 🔔 **New movie notifications** | Puthu movie add aanaa notification: Name, Year, Genre, Language & Quality. Tap panna andha movie direct-a open aagum |
 | 💙 **Join Now popup** | Telegram channel link `site_config.json` la irundhu (APK rebuild venam) |
 | ❤️ **Donate** | UPI app direct open |
 | 📲 **Install alerts** | Yaaru install pannaanga nu Telegram log channel ku alert |
 | 🔐 **Fixed signing key** | Update eppavum install aagum (`android_app/keystore/gokustark.jks`) |
 
-**Release flow (nee edhuvum build panna vendaam):**
+**Release flow:**
 
 ```text
- files-a GitHub ku upload  ──►  GitHub Actions APK build  ──►  Release: GokuStark.apk + update.json
+ files-a GitHub ku upload  ──►  Actions → "Run workflow" (manual)  ──►  Release: GokuStark.apk + update.json
                                                                    │
                        users app open  ◄──  Update popup  ◄────────┘
 ```
 
 - `android_app/update_notes.txt` → popup la **What's new** text.
+- ⚠️ APK build **automatic illa** - file upload pannaa build aagaadhu. GitHub → **Actions → Build GokuStark Android APK → Run workflow** click panna mattum build aagum.
 - Version automatic: ovvoru build = `1.<run number>`.
+- Release tag `latest-apk` ovvoru build-kum refresh aagum.
 - ⚠️ Old APK users **oru thadava** uninstall → puthu APK install pannanum (updater + fixed key first time). Adhukku apparam ellam button la update.
 - 📘 Full steps: [`android_app/APK_SETUP_GUIDE.md`](android_app/APK_SETUP_GUIDE.md)
 
@@ -133,6 +144,7 @@
 ```text
 📦 GokuStark
  ┣ 📜 bot_server.py      →  Telegram bot + web server (main file)
+ ┣ 📦 delivery_bot.py    →  2nd bot: 1 GB+ file delivery, auto-delete, /admin panel
  ┣ 📜 name_cleaner.py    →  Filename / title cleaner & duplicate logic
  ┣ 🌐 index.html         →  Auto redirect (mobile / pc)
  ┣ 📱 mobile.html        →  Mobile website UI (+ Join Now popup, Donate)
@@ -140,13 +152,16 @@
  ┣ ⚙️ site_config.json   →  Website texts, channel link, donate settings
  ┣ 📄 requirements.txt   →  Python dependencies
  ┣ 📘 SETUP_GUIDE.md     →  Setup & upgrade notes
- ┣ 🎨 assets/            →  (optional) old local SVG banner files - README ippo use pannala
  ┣ 🤖 .github/workflows/ →  build-apk.yml (auto APK build + release)
  ┗ 📱 android_app/       →  Android app (Java)
     ┣ 📘 APK_SETUP_GUIDE.md  →  App setup, sound, logo, update guide
     ┣ 📝 update_notes.txt    →  "What's new" text for the update popup
     ┣ 🔐 keystore/           →  Fixed signing key (backup pannunga!)
-    ┗ 📂 app/src/main/       →  assets (intro.gif, intro_sound.mp3), java, res
+    ┗ 📂 app/src/main/       →  assets (intro.png, intro_sound.wav), java, res
+       ┣ ☕ SplashActivity / MainActivity   →  intro + WebView
+       ┣ 🔄 UpdateManager / UpdateDialog    →  auto-update popup
+       ┣ 🔔 NewMovieNotifier               →  new movie notifications
+       ┗ 📲 AppTracker                      →  install alerts
 ```
 
 ---
@@ -169,10 +184,12 @@ pip install -r requirements.txt
 | `API_HASH` | ✅ | Telegram API Hash |
 | `BOT_TOKEN` | ✅ | Bot token from @BotFather |
 | `DB_CHANNEL_ID` | ✅ | Movie channel ID (multiple IDs comma-la separate pannalam) |
-| `SECOND_DB_CHANNEL_ID` | ➖ | Extra DB channel |
+| `SECOND_DB_CHANNEL_ID` | ➖ | Extra DB channel (`DB_CHANNEL_ID_2` nu kooda kudukkalam) |
+| `DELIVERY_BOT_TOKEN` | ➖ | 2nd File Bot token (@BotFather). Illa-na 2nd bot start aagaadhu |
+| `DELIVERY_BOT_USERNAME` | ➖ | 2nd File Bot username (`@` illaama) |
 | `OWNER_ID` | ✅ | Unga Telegram user ID (admin access) |
 | `ALERT_CHAT_ID` | ➖ | Alerts / requests pogura chat (default: owner) |
-| `LOG_CHANNEL_ID` | ➖ | Android app install alerts pogura log channel/group ID (bot admin-a irukkanum). Illa-na `ALERT_CHAT_ID`-ku pogum |
+| `LOG_CHANNEL_ID` | ➖ | Android app install alerts pogura log channel/group ID (**main bot** admin-a irukkanum). Illa-na `ALERT_CHAT_ID`-ku pogum |
 | `TMDB_API_KEY` | ✅ | Poster, genre & director data ku |
 | `MONGO_URI` | ✅ | MongoDB connection string |
 | `PUBLIC_DOMAIN` | ✅ | Unga site URL (e.g. `https://yourapp.onrender.com`) |
@@ -196,7 +213,7 @@ python bot_server.py
 
 ```text
 /dedupe          →  existing duplicate movies clean
-/refresh all     →  real Director + full multi-genre update
+/refresh all     →  real Director + full multi-genre update (puthu Family / Fantasy / Mystery / Adventure categories-um apply aagum)
 ```
 
 ---
@@ -230,6 +247,8 @@ python bot_server.py
 | `/importdb` | Backup restore |
 | `/announce` `/clearannounce` | Website announcement set / remove |
 | `/installs` | Android app installs: total, today, last 7 days, active, latest devices |
+
+**2nd File Bot:** `/start` `/help` `/admin` (owner-only settings panel)
 
 </details>
 
@@ -294,6 +313,11 @@ Filename la irundhu remove panna veendiya channel tags `name_cleaner.py` ulla **
 - ✅ Glass + glow **Join Now** popup (website, PC & app)
 - ✅ **Donate** button (UPI app / QR) beside the theme toggle
 - ✅ **App install alerts** to Telegram log channel + `/installs`
+- ✅ **Family, Fantasy, Mystery, Adventure** categories (website, mobile, PC)
+- ✅ **2nd File Delivery Bot** (1 GB+ files, auto-delete, `/admin` panel)
+- ✅ Android **new movie notifications**
+- ✅ App intro: **intro.png** + **intro_sound.wav**
+- ✅ APK build ippo **manual** (Run workflow)
 - ✅ README banner + **typing** header & footer (capsule-render / readme-typing-svg) - repo la file upload pannaama, ellarukkum load aagum
 - ✅ README la **Download APK** + **Join Channel** buttons
 
