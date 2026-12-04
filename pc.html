@@ -96,7 +96,7 @@ select:focus{border-color:var(--accent)}
 .poster img.ld{opacity:1}.card:hover .poster img{transform:scale(1.07)}
 .shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,7,12,.85) 0%,rgba(5,7,12,.12) 52%,transparent 100%)}
 .tl{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
-.tl .pill{background:rgba(10,12,20,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2)}.tl .pill.red{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.tl .pill{background:rgba(10,12,20,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2)}.tl .pill.red{background:linear-gradient(135deg,var(--accent),var(--accent2))}.tl .pill.new-pill{position:relative;overflow:hidden;padding:4px 10px;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#fff!important;background:linear-gradient(120deg,#e50914 0%,#ff5722 45%,#f59e0b 100%)!important;background-size:200% 200%!important;border:1px solid rgba(255,255,255,.42)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px rgba(229,9,20,.55)!important;animation:gsNewGrad 2.8s ease infinite,gsNewGlow 2.2s ease-in-out infinite}.tl .pill.new-pill::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:50%;transform:skewX(-24deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.72),transparent);animation:gsNewShine 2.5s cubic-bezier(.4,0,.2,1) infinite;pointer-events:none}.tl .pill.new-pill .new-dot{width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;animation:gsNewDot 1.3s ease-in-out infinite}@keyframes gsNewGrad{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}@keyframes gsNewGlow{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 12px rgba(229,9,20,.52)}50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 20px rgba(255,106,61,.88)}}@keyframes gsNewShine{0%{left:-70%}48%,100%{left:140%}}@keyframes gsNewDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.75)}}
 .tr{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:7px}
 .mini-btn{width:32px;height:32px;border-radius:11px;background:rgba(10,12,20,.45);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;transition:.2s}
 .mini-btn.on{background:linear-gradient(135deg,var(--accent),var(--accent2))}.mini-btn:hover{background:var(--accent)}
@@ -570,7 +570,7 @@ function movieCard(m) {
     <div class="poster">
       <img src="${esc(m.poster)}" data-t="${esc(m.title)}" alt="${esc(m.title)}" loading="lazy" decoding="async">
       <div class="shade"></div>
-      <div class="tl"><span class="pill gold"><i class="fa-solid fa-star"></i> ${esc(m.rating)}</span>${isNew ? '<span class="pill red">NEW</span>' : ''}</div>
+      <div class="tl"><span class="pill gold"><i class="fa-solid fa-star"></i> ${esc(m.rating)}</span>${isNew ? '<span class="pill new-pill"><span class="new-dot"></span>NEW</span>' : ''}</div>
       <div class="tr"><button class="mini-btn ${saved ? 'on' : ''}" data-act="watch" data-id="${m.id}" aria-label="My List"><i class="fa-solid ${saved ? 'fa-check' : 'fa-plus'}"></i></button></div>
       <div class="bl"><span class="tag">${esc(m.genre)}</span><h3>${esc(m.title)}</h3>
         <div class="meta"><span>${esc(m.year)}</span><span class="views"><i class="fa-solid fa-eye"></i> <span data-views="${m.id}">${fmtNum(m.views)}</span></span></div></div>
@@ -841,9 +841,23 @@ function openModal(html) {
   document.body.classList.add('lock'); requestAnimationFrame(() => r.firstElementChild && r.firstElementChild.classList.add('in'));
 }
 function closeModal() { const r = $('#modalRoot'); if (r) r.innerHTML = ''; document.body.classList.remove('lock'); }
+function fileQualityRank(f) {
+  const q = String((f && f.quality) || '').toLowerCase();
+  if (/2160p|\b4k\b/.test(q)) return 80;
+  if (/1440p|\b2k\b/.test(q)) return 70;
+  if (/1080p|10800p/.test(q)) return 60;
+  if (/720p/.test(q)) return 50;
+  if (/700\s*mb|576p|540p/.test(q)) return 40;
+  if (/480p|400\s*mb/.test(q)) return 30;
+  if (/360p|250\s*mb/.test(q)) return 20;
+  return 45;
+}
 function openDownloadSheet(id) {
   const m = S.byId.get(id); if (!m) return;
-  const files = (m.files || []).map((_, i) => fileRow(m, i)).join('') || '<p class="muted">No download files yet.</p>';
+  const ordered = (m.files || []).map((f, i) => ({ f, i })).sort((a, b) =>
+    fileQualityRank(a.f) - fileQualityRank(b.f) || parseSizeGb(a.f.size) - parseSizeGb(b.f.size) || a.i - b.i
+  );
+  const files = ordered.map(({ i }) => fileRow(m, i)).join('') || '<p class="muted">No download files yet.</p>';
   openModal(`<div class="sheet-head"><h3><i class="fa-solid fa-cloud-arrow-down green"></i> Download</h3><button class="icon-btn" data-act="closemodal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
     <p class="sheet-title">${esc(m.title)}</p><p class="muted small" style="margin-bottom:12px">Tap a quality — the download starts in your browser.</p><div class="sheet-body">${files}</div>`);
 }
