@@ -94,16 +94,21 @@ select:focus{border-color:var(--accent)}
 .poster{position:relative;aspect-ratio:2/3;background:var(--card2);overflow:hidden}
 .poster img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s,transform .5s}
 .poster img.ld{opacity:1}.card:hover .poster img{transform:scale(1.07)}
-.shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,7,12,.85) 0%,rgba(5,7,12,.12) 52%,transparent 100%)}
+.shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,7,12,.45) 0%,transparent 42%)}
 .tl{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
 .tl .pill{background:rgba(10,12,20,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2)}.tl .pill.red{background:linear-gradient(135deg,var(--accent),var(--accent2))}.tl .pill.new-pill{position:relative;overflow:hidden;padding:4px 10px;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#fff!important;background:linear-gradient(120deg,#e50914 0%,#ff5722 45%,#f59e0b 100%)!important;background-size:200% 200%!important;border:1px solid rgba(255,255,255,.42)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px rgba(229,9,20,.55)!important;animation:gsNewGrad 2.8s ease infinite,gsNewGlow 2.2s ease-in-out infinite}.tl .pill.new-pill::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:50%;transform:skewX(-24deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.72),transparent);animation:gsNewShine 2.5s cubic-bezier(.4,0,.2,1) infinite;pointer-events:none}.tl .pill.new-pill .new-dot{width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;animation:gsNewDot 1.3s ease-in-out infinite}@keyframes gsNewGrad{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}@keyframes gsNewGlow{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 12px rgba(229,9,20,.52)}50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 20px rgba(255,106,61,.88)}}@keyframes gsNewShine{0%{left:-70%}48%,100%{left:140%}}@keyframes gsNewDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.75)}}
 .tr{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:7px}
 .mini-btn{width:32px;height:32px;border-radius:11px;background:rgba(10,12,20,.45);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;transition:.2s}
 .mini-btn.on{background:linear-gradient(135deg,var(--accent),var(--accent2))}.mini-btn:hover{background:var(--accent)}
-.bl{position:absolute;left:8px;right:8px;bottom:8px;color:#fff;padding:8px 10px 9px;border-radius:14px;background:rgba(10,12,20,.42);-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
-.tag{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#ff7a80;margin-bottom:2px}
-.bl h3{font-size:13.5px;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#d5deea;margin-top:3px}.views{color:#67e8f9;white-space:nowrap}
+.bl{position:absolute;left:6px;right:6px;bottom:6px;color:#fff;padding:6px 8px;border-radius:11px;background:rgba(8,11,18,.68);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.15);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.tag{display:inline-block;font-size:8.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#ff7a80;margin-bottom:1px}
+.bl h3{font-size:clamp(11.4px,2.9vw,12.8px);font-weight:700;line-height:1.24;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;justify-content:space-between;gap:6px;font-size:10px;color:#d5deea;margin-top:2px}.views{color:#67e8f9;white-space:nowrap}
+.more-btn{position:relative;overflow:hidden;gap:9px;padding:12px 30px;border-radius:999px;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,rgba(229,9,20,.94),rgba(255,106,61,.92));border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 12px 30px rgba(229,9,20,.38);transition:transform .18s,box-shadow .2s}
+.more-btn:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.52),0 16px 36px rgba(229,9,20,.5)}
+.more-btn::after{content:"";position:absolute;top:0;bottom:0;left:-65%;width:45%;transform:skewX(-24deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);animation:gsNewShine 3s cubic-bezier(.4,0,.2,1) infinite;pointer-events:none}
+.more-ico{animation:gsMoreBob 1.7s ease-in-out infinite}@keyframes gsMoreBob{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+@media(max-width:480px){.tl{top:6px;left:6px;gap:4px}.tl .pill{padding:3px 7px;font-size:10px}.tl .pill.new-pill{padding:3px 8px;font-size:9.5px}.tr{top:6px;right:6px}.mini-btn{width:28px;height:28px;border-radius:9px;font-size:11px}}
 .sk-card{border-radius:var(--r);overflow:hidden;border:1px solid var(--glass-b);background:var(--glass)}.sk{aspect-ratio:2/3}
 .shimmer{background:linear-gradient(90deg,rgba(148,163,184,.1) 25%,rgba(148,163,184,.26) 50%,rgba(148,163,184,.1) 75%);background-size:200% 100%;animation:sh 1.4s infinite linear}
 @keyframes sh{0%{background-position:-200% 0}100%{background-position:200% 0}}
@@ -274,7 +279,7 @@ const DEFAULT_CFG = {
   telegramChannelUrl: '', directorName: 'Goku Stark', announcement: '',
   footerNote: 'Direct high-speed downloads right in your browser.',
 };
-const BATCH = IS_MOBILE ? 24 : 40;
+const BATCH = 20;
 const LEGACY_DURATION = '2h 15m';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -470,7 +475,7 @@ async function sync({ manual = false, silent = false } = {}) {
     S.extra.forEach(id => { if (!map.has(id) && S.byId.has(id)) map.set(id, S.byId.get(id)); });
     rebuild(map);
     const sig = live.length + ':' + (live[0] ? live[0].id : 0) + ':' + live.reduce((a, m) => a + (m.downloadCount || 0), 0);
-    const changed = sig !== S.sig; S.sig = sig; S.loaded = true; S.lastSync = Date.now();
+    const changed = sig !== S.sig; S.sig = sig; S.loaded = true; S.lastSync = Date.now(); pruneSavedLists(); updateBadges();
     if (manual) toast(`Synced ${live.length} movies${fresh.length ? ` (+${fresh.length} new)` : ''}`);
     if (changed && S.ready) { if (window.scrollY < 200) softRefresh(); else S.pending = true; }
     return true;
@@ -489,9 +494,24 @@ function softRefresh() {
 }
 
 function saveLists() { ls.set('cv_watchlist', S.watchlist); ls.set('cv_downloads', S.downloads); }
+function validDownloads() {
+  return S.byId.size ? S.downloads.filter(d => d && S.byId.has(Number(d.id))) : S.downloads;
+}
+function validWatchlist() {
+  return S.byId.size ? S.watchlist.filter(id => S.byId.has(Number(id))) : S.watchlist;
+}
+function pruneSavedLists() {
+  if (!S.loaded || !S.byId.size) return;
+  const d2 = S.downloads.filter(d => d && S.byId.has(Number(d.id)));
+  const w2 = S.watchlist.filter(id => S.byId.has(Number(id)));
+  if (d2.length !== S.downloads.length || w2.length !== S.watchlist.length) {
+    S.downloads = d2; S.watchlist = w2; saveLists();
+  }
+}
 function updateBadges() {
-  $$('[data-badge=watch]').forEach(b => { b.textContent = S.watchlist.length; b.classList.toggle('hidden', !S.watchlist.length); });
-  $$('[data-badge=dl]').forEach(b => { b.textContent = S.downloads.length; b.classList.toggle('hidden', !S.downloads.length); });
+  const wc = validWatchlist().length, dc = validDownloads().length;
+  $$('[data-badge=watch]').forEach(b => { b.textContent = wc; b.classList.toggle('hidden', !wc); });
+  $$('[data-badge=dl]').forEach(b => { b.textContent = dc; b.classList.toggle('hidden', !dc); });
 }
 function toggleWatch(id) {
   const m = S.byId.get(id); if (!m) return;
@@ -602,7 +622,7 @@ function browseBlock(extraTop) {
     <div id="grid" class="grid"></div>
     <div id="emptyBox" class="hidden"></div>
     <div id="sentinel" style="height:4px"></div>
-    <div class="center"><button id="moreBtn" class="btn btn-ghost hidden" data-act="more"><i class="fa-solid fa-angles-down"></i><span>Load More</span></button></div>
+    <div class="center"><button id="moreBtn" class="btn more-btn hidden" data-act="more"><i class="fa-solid fa-angles-down more-ico"></i><span>More</span></button></div>
   </section>`;
 }
 
@@ -630,13 +650,11 @@ function loadMore() {
   const slice = S.list.slice(S.shown, S.shown + BATCH); if (!slice.length) return;
   grid.insertAdjacentHTML('beforeend', slice.map(movieCard).join(''));
   S.shown += slice.length;
-  $('#moreBtn').classList.toggle('hidden', S.shown >= S.list.length);
+  const btn = $('#moreBtn');
+  if (btn) btn.classList.toggle('hidden', S.shown >= S.list.length);
 }
 function watchSentinel() {
-  if (S.observer) S.observer.disconnect();
-  const s = $('#sentinel'); if (!s || !('IntersectionObserver' in window)) return;
-  S.observer = new IntersectionObserver(es => { if (es[0].isIntersecting && S.shown < S.list.length) loadMore(); }, { rootMargin: '500px' });
-  S.observer.observe(s);
+  if (S.observer) { S.observer.disconnect(); S.observer = null; }
 }
 function remoteFor() {
   const { genre, q } = S.view;
@@ -738,8 +756,8 @@ function renderSearch(q) {
 }
 function renderList(kind) {
   const isDl = kind === 'downloads';
-  const items = isDl ? S.downloads.map(d => ({ d, m: S.byId.get(d.id) })) : S.watchlist.map(id => ({ d: null, m: S.byId.get(id) }));
-  const rows = items.filter(x => x.m).map(({ d, m }) => `<div class="row-item">
+  const items = (isDl ? S.downloads.map(d => ({ d, m: S.byId.get(Number(d.id)) })) : S.watchlist.map(id => ({ d: null, m: S.byId.get(Number(id)) }))).filter(x => x.m);
+  const rows = items.map(({ d, m }) => `<div class="row-item">
       <img src="${esc(m.poster)}" data-t="${esc(m.title)}" alt="${esc(m.title)}" data-act="open" data-id="${m.id}">
       <div class="ri-main" data-act="open" data-id="${m.id}"><h4>${esc(m.title)}</h4>
         <p class="muted small">${isDl ? `<span class="green"><i class="fa-solid fa-circle-check"></i> ${esc(d.quality)}</span> • ${esc(d.size)}` : `${esc(genresOf(m).slice(0, 2).join(' • '))} • ${esc(m.year)}`}</p>
@@ -949,7 +967,7 @@ document.addEventListener('click', e => {
     case 'quickdl': openDownloadSheet(id); break;
     case 'dl': startDownload(id, Number(el.dataset.i)); break;
     case 'redl': openDownloadSheet(id); break;
-    case 'rmdl': S.downloads = S.downloads.filter(d => !(d.id === id && d.quality === el.dataset.q)); saveLists(); updateBadges(); render(true); break;
+    case 'rmdl': S.downloads = S.downloads.filter(d => !(Number(d.id) === id && String(d.quality || '') === String(el.dataset.q || '')) && (!S.byId.size || S.byId.has(Number(d.id)))); saveLists(); updateBadges(); render(true); break;
     case 'trailer': openTrailer(id); break;
     case 'share': {
       const url = location.href.split('#')[0] + '#/movie/' + id; const m = S.byId.get(id);

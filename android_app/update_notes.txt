@@ -1,4 +1,4 @@
-✨ 𝗔𝗻𝗶𝗺𝗮𝘁𝗲𝗱 𝗡𝗘𝗪 𝗧𝗮𝗴: Glowing shimmer badge on new movies
-📋 𝗦𝗺𝗮𝗿𝘁 𝗤𝘂𝗮𝗹𝗶𝘁𝘆 𝗢𝗿𝗱𝗲𝗿: Clean 480p → 720p → 1080p → 4K list
-⚡ 𝗦𝗺𝗮𝗿𝘁 𝗗𝗼𝘄𝗻𝗹𝗼𝗮𝗱𝘀: ≤1GB Direct & >1GB Telegram Bot (5h delete)
-🚀 𝗦𝗺𝗼𝗼𝘁𝗵 & 𝗙𝗶𝘅𝗲𝘀: Crimson glass updater & UI polish
+🖼️ 𝗖𝗹𝗲𝗮𝗿 𝗣𝗼𝘀𝘁𝗲𝗿𝘀: Movie title moved cleanly below posters
+➕ 𝟮𝟬+ 𝗠𝗼𝗿𝗲 𝗕𝘂𝘁𝘁𝗼𝗻: Smooth 20-poster loading with More button
+📥 𝗗𝗼𝘄𝗻𝗹𝗼𝗮𝗱𝘀 𝗕𝗮𝗱𝗴𝗲 𝗙𝗶𝘅: Accurate count when items are deleted
+✨ 𝗔𝗻𝗶𝗺𝗮𝘁𝗲𝗱 𝗡𝗘𝗪 & 𝗢𝗿𝗱𝗲𝗿: Shimmer NEW tag + 480p → 4K order
