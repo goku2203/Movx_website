@@ -58,13 +58,15 @@
 - 🏆 **Top Views** sort option
 - 🎭 Real **Director** from TMDB credits
 - ⬇️ Auto **quality selector** popup on Download
+- 📢 **Promote With Us** page + **Sponsored** promo cards (auto-expire)
+- 📖 Full-width movie **storyline** layout (mobile & app)
 - ⚡ **Smart downloads**: ≤ 1 GB direct browser download, > 1 GB Telegram **File Bot** vazhiya
 - ❤️ **My List** (saved in your browser)
 - 📝 **Request / Report** tab → direct Telegram ku
 - 📱 Separate **Mobile** & **PC** layouts (auto-detect)
 - ✨ Animated **GokuStark** header
 - 🌗 **Dark / Light** theme toggle
-- 💙 Glass + glow **Join Now** popup (Telegram channel link, close button) - mobile & PC
+- 💙 Glass + glow **Join Now** popup (Telegram channel link, close button) - mobile & PC. Join pannitaa **oru thadava mattum** varum
 - ❤️ **Donate** button beside the theme toggle: phone la payment app (GPay / PhonePe / Paytm) auto open, PC la **QR** - UPI ID screen la kaattaadhu
 
 </td>
@@ -78,7 +80,9 @@
 - 🖼️ Poster fix, director set, full refresh
 - 💾 Backup & import database
 - 📣 Announcements to website
-- 🔔 Request notifications to owner
+- 📢 **Promotions**: `/add_promotion` → 1 / 2 / 7 days select → **auto-expire** aagi remove aagum (App, Mobile & PC)
+- 🧹 Cleaner: `01 Hulk`, `21.Avengers` maathiri **number prefix** + extra `tamilmv` domain endings (`.farm`, `.vip`, `.cc`...) remove
+- 🔔 Request / Report / **Promotion inquiry** notifications to owner
 - 📲 **App install alerts** → log channel (New Install / Re-installed / Updated + total count)
 - 🍿 Matching **Family / Fantasy / Mystery / Adventure** genres TMDB la irundhu auto map
 - 🔒 Owner-only admin commands
@@ -105,7 +109,10 @@
 | 🔄 **Auto Update** | Puthu version vandha **Update popup** → size (MB), live **progress bar**, speed → install |
 | 🧭 **Open order** | Intro → Update popup → Join Now popup → Website |
 | ⬇️ **Smart Downloads** | Download click panna browser chooser, correct movie name (no `.bin`) |
-| 🔔 **New movie notifications** | Puthu movie add aanaa notification: Name, Year, Genre, Language & Quality. Tap panna andha movie direct-a open aagum |
+| 🔔 **New movie notifications** | Puthu movie add aanaa notification: Name, Year, Genre, Language & Quality. Tap panna andha movie direct-a open aagum. Settings la **ON / OFF** pannalam |
+| ⚙️ **App Settings** | Notifications, Dark / Light theme, ❄️ Christmas snow, Promote With Us, Request / Report, Clear Cache, **Share App** (`app_settings.js`) |
+| 🎄 **Christmas Edition** | Snow intro + splash, fairy lights & festive UI (settings la snow off pannalam) |
+| 📤 **Native Share** | WhatsApp, Telegram & install aagiya ellaa apps vazhiya app share |
 | 💙 **Join Now popup** | Telegram channel link `site_config.json` la irundhu (APK rebuild venam) |
 | ❤️ **Donate** | UPI app direct open |
 | 📲 **Install alerts** | Yaaru install pannaanga nu Telegram log channel ku alert |
@@ -150,6 +157,7 @@
  ┣ 📱 mobile.html        →  Mobile website UI (+ Join Now popup, Donate)
  ┣ 💻 pc.html            →  Desktop website UI (+ Join Now popup, Donate QR)
  ┣ ⚙️ site_config.json   →  Website texts, channel link, donate settings
+ ┣ 🧩 app_settings.js    →  App-only Settings sheet, Christmas snow/lights, Promote form, Share App
  ┣ 📄 requirements.txt   →  Python dependencies
  ┣ 📘 SETUP_GUIDE.md     →  Setup & upgrade notes
  ┣ 🤖 .github/workflows/ →  build-apk.yml (auto APK build + release)
@@ -158,7 +166,7 @@
     ┣ 📝 update_notes.txt    →  "What's new" text for the update popup
     ┣ 🔐 keystore/           →  Fixed signing key (backup pannunga!)
     ┗ 📂 app/src/main/       →  assets (intro.png, intro_sound.wav), java, res
-       ┣ ☕ SplashActivity / MainActivity   →  intro + WebView
+       ┣ ☕ SplashActivity / MainActivity   →  intro (Christmas snow) + WebView + native share / notify switch
        ┣ 🔄 UpdateManager / UpdateDialog    →  auto-update popup
        ┣ 🔔 NewMovieNotifier               →  new movie notifications
        ┗ 📲 AppTracker                      →  install alerts
@@ -247,6 +255,8 @@ python bot_server.py
 | `/importdb` | Backup restore |
 | `/announce` `/clearannounce` | Website announcement set / remove |
 | `/installs` | Android app installs: total, today, last 7 days, active, latest devices |
+| `/add_promotion` | `Title \| Description \| Link` anuppi 1 / 2 / 7 days select pannu - auto-expire promo |
+| `/promotions` | Active promos list + **Remove** button |
 
 **2nd File Bot:** `/start` `/help` `/admin` (owner-only settings panel)
 
@@ -263,8 +273,9 @@ python bot_server.py
 | `GET` | `/api/movie/{id}` | Single movie details |
 | `POST` | `/api/track-view/{id}` | Views count |
 | `POST` | `/api/track-download/{id}` | Download count |
-| `POST` | `/api/request` | Movie request / bug report |
+| `POST` | `/api/request` | Movie request / bug report / promotion inquiry |
 | `POST` | `/api/app-install` | Android app open / install report → Telegram log alert |
+| `GET` | `/app_settings.js` | App settings & Christmas script |
 | `GET` | `/download/{msg_id}` | Streaming download (Range supported) |
 | `GET` | `/health` | Health check |
 
@@ -318,6 +329,11 @@ Filename la irundhu remove panna veendiya channel tags `name_cleaner.py` ulla **
 - ✅ Android **new movie notifications**
 - ✅ App intro: **intro.png** + **intro_sound.wav**
 - ✅ APK build ippo **manual** (Run workflow)
+- ✅ 🎄 **Christmas Edition**: snow intro, fairy lights, festive UI
+- ✅ ⚙️ **App Settings** (notifications ON/OFF, theme, snow, Clear Cache) + **Share App**
+- ✅ 📢 **Promote With Us** (₹99 / ₹179 / ₹499) + `/add_promotion` auto-expiring promos
+- ✅ Join popup **once** + Storyline layout + Light mode fixes
+- ✅ Name cleaner: number prefixes & more domain endings
 - ✅ README banner + **typing** header & footer (capsule-render / readme-typing-svg) - repo la file upload pannaama, ellarukkum load aagum
 - ✅ README la **Download APK** + **Join Channel** buttons
 
