@@ -106,12 +106,17 @@ public class SplashActivity extends AppCompatActivity {
         TextView titleView = findViewById(R.id.splashTitle);
         View accentBar = findViewById(R.id.splashBar);
         TextView tagView = findViewById(R.id.splashTag);
+        tagView.setText("\uD83C\uDF84 MERRY CHRISTMAS \u2022 4K & HD");
+        if (splashRoot instanceof FrameLayout) {
+            ((FrameLayout) splashRoot).addView(new XmasSnowView(this), new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
 
         // Style ambient crimson radial aura
         GradientDrawable auraBg = new GradientDrawable();
         auraBg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         auraBg.setGradientRadius(170 * d);
-        auraBg.setColors(new int[]{0x77E50914, 0x33FF6A3D, 0x0007090E});
+        auraBg.setColors(new int[]{0x88E50914, 0x4410B981, 0x0007090E});
         aura.setBackground(auraBg);
 
         // Style expanding pulse rings (rounded square matching the logo shape)
@@ -124,7 +129,7 @@ public class SplashActivity extends AppCompatActivity {
         GradientDrawable ringBg2 = new GradientDrawable();
         ringBg2.setColor(Color.TRANSPARENT);
         ringBg2.setCornerRadius(44 * d);
-        ringBg2.setStroke((int) (1.5f * d), 0xAAFF6A3D);
+        ringBg2.setStroke((int) (1.8f * d), 0xCC10B981);
         ring2.setBackground(ringBg2);
 
         // Style logo glass-rim card and clip PNG to smooth rounded corners
@@ -361,5 +366,32 @@ public class SplashActivity extends AppCompatActivity {
         activeAnims.clear();
         releasePlayer();
         super.onDestroy();
+    }
+
+    private static class XmasSnowView extends View {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final float[] xs = new float[42], ys = new float[42], rs = new float[42], vs = new float[42];
+        private boolean init = false;
+        XmasSnowView(android.content.Context c) { super(c); p.setColor(0xDDFFFFFF); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            if (!init) {
+                init = true;
+                java.util.Random rnd = new java.util.Random();
+                for (int i = 0; i < xs.length; i++) {
+                    xs[i] = rnd.nextFloat() * w;
+                    ys[i] = rnd.nextFloat() * h;
+                    rs[i] = 2.5f + rnd.nextFloat() * 4.5f;
+                    vs[i] = 2.2f + rnd.nextFloat() * 3.8f;
+                }
+            }
+            for (int i = 0; i < xs.length; i++) {
+                ys[i] += vs[i];
+                if (ys[i] > h) { ys[i] = -6f; xs[i] = (float) (Math.random() * w); }
+                c.drawCircle(xs[i], ys[i], rs[i], p);
+            }
+            postInvalidateOnAnimation();
+        }
     }
 }

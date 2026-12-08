@@ -190,7 +190,7 @@ body[data-route=movie] #topbar,body[data-route=movie] #announceBar{display:none}
 .brand-name{font-size:24px}
 .actions{display:flex;gap:9px;flex:none}.actions .icon-btn{width:40px;height:40px;border-radius:50%}
 .theme-icon{color:var(--gold)}
-#bottomnav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:6px;border-radius:26px;background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--glass-hi),0 18px 44px rgba(0,0,0,.45)}
+#bottomnav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:6px;border-radius:26px;background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--glass-hi),0 18px 44px rgba(0,0,0,.45)}
 html:not([data-theme=light]) #bottomnav{background:rgba(18,24,40,.6)}
 #bottomnav button{height:54px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);font-size:10.5px;font-weight:700;position:relative;transition:.25s}
 #bottomnav button i{font-size:17px}
@@ -223,8 +223,9 @@ html.is-gs-app .poster img{transition:opacity .22s ease!important}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 14px 36px rgba(0,0,0,.48),0 0 24px rgba(229,9,20,.22);
   -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
 html[data-theme=light] .gs-loader-orb{background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(255,255,255,.64));border-color:rgba(15,23,42,.12);box-shadow:inset 0 1px 0 #fff,0 12px 30px rgba(40,55,110,.2)}
-.gs-loader-ring{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.16);border-top-color:#ff6a3d;border-right-color:#e50914;animation:spin .85s linear infinite}
+.gs-loader-ring{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.16);border-top-color:#ef4444;border-right-color:#fbbf24;border-bottom-color:#10b981;animation:spin .85s linear infinite}
 html[data-theme=light] .gs-loader-ring{border-color:rgba(15,23,42,.12);border-top-color:#ff6a3d;border-right-color:#e50914}
+.promo-wrap{margin:16px 0 4px;display:flex;flex-direction:column;gap:10px}.promo-card{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:20px;background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(229,9,20,.14));border:1px solid rgba(251,191,36,.36);box-shadow:var(--glass-hi),var(--shadow);text-decoration:none;color:var(--text);transition:transform .2s;overflow:hidden}.promo-card:hover{transform:translateY(-2px)}.promo-thumb{width:54px;height:54px;border-radius:14px;object-fit:cover;flex:none;border:1px solid rgba(255,255,255,.22)}.promo-ico{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}.promo-tag{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24}.promo-plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.promo-plan{padding:14px 10px;border-radius:18px;text-align:center;background:var(--glass);border:1.5px solid var(--glass-b);cursor:pointer;transition:.2s}.promo-plan.active{background:linear-gradient(135deg,rgba(229,9,20,.22),rgba(245,158,11,.22));border-color:#fbbf24;box-shadow:0 8px 22px rgba(245,158,11,.22)}.promo-plan b{display:block;font-size:18px;margin-top:3px}.promo-plan small{font-size:11px;color:var(--muted)}.promo-types{display:flex;flex-wrap:wrap;gap:7px}.promo-type{padding:7px 13px;border-radius:999px;font-size:12px;font-weight:700;background:var(--glass);border:1px solid var(--glass-b);color:var(--muted);cursor:pointer;transition:.2s}.promo-type.active{color:#fff;background:linear-gradient(135deg,rgba(229,9,20,.9),rgba(245,158,11,.9));border-color:rgba(255,255,255,.35)}
 </style>
 </head>
 <body data-route="home">
@@ -244,7 +245,7 @@ html[data-theme=light] .gs-loader-ring{border-color:rgba(15,23,42,.12);border-to
   <button data-nav="categories" data-act="go" data-to="categories"><i class="fa-solid fa-layer-group"></i><span data-cfg="navCategories">Categories</span></button>
   <button data-nav="downloads" data-act="go" data-to="downloads"><span class="ni"><i class="fa-solid fa-download"></i><span class="badge g hidden" data-badge="dl">0</span></span><span data-cfg="navDownloads">Downloads</span></button>
   <button data-nav="mylist" data-act="go" data-to="mylist"><span class="ni"><i class="fa-solid fa-bookmark"></i><span class="badge hidden" data-badge="watch">0</span></span><span data-cfg="navMyList">My List</span></button>
-  <button data-nav="request" data-act="go" data-to="request"><i class="fa-solid fa-paper-plane"></i><span data-cfg="navRequest">Request</span></button>
+  
 </nav>
 <div id="toast"><i class="fa-solid fa-circle-check"></i><span id="toastMsg"></span></div>
 <div id="modalRoot"></div>
@@ -606,7 +607,7 @@ function movieCard(m) {
 const pageHead = (title, sub) => `<div class="page-head"><button class="icon-btn" data-act="back" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button><div class="ph-text"><h2>${esc(title)}</h2>${sub ? `<p class="muted">${esc(sub)}</p>` : ''}</div></div>`;
 const emptyBox = (icon, title, text, btn) => `<div class="empty"><div class="empty-ico"><i class="fa-solid ${icon}"></i></div><h3>${esc(title)}</h3><p class="muted">${esc(text)}</p>${btn || ''}</div>`;
 const genreCount = g => S.movies.reduce((n, m) => n + (genresOf(m).includes(g) ? 1 : 0), 0);
-const genreBox = g => `<button class="gbox" data-act="genre" data-v="${esc(g.name)}" style="--c1:${g.c1};--c2:${g.c2}"><i class="fa-solid ${g.icon}"></i><span class="gname">${esc(g.name)}</span><small>${genreCount(g.name)} movies</small></button>`;
+const genreBox = g => `<button class="gbox" data-act="genre" data-v="${esc(g.name)}" style="--c1:${g.c1};--c2:${g.c2}"><i class="fa-solid ${g.icon}"></i><span class="gname">${esc(g.name)}</span></button>`;
 const langChips = () => ['All', ...LANGS].map(l => `<button class="chip ${S.lang === l ? 'active' : ''}" data-act="lang" data-v="${l}">${l === 'All' ? 'All Languages' : l}</button>`).join('');
 const sortSelect = () => `<select id="sortSelect" data-change="sort" aria-label="Sort">
   <option value="latest" ${S.sort === 'latest' ? 'selected' : ''}>Latest</option>
@@ -750,9 +751,62 @@ function renderHome() {
   const boxes = GENRES.map(genreBox).join('');
   const foot = `<footer class="foot muted small"><p>${esc(S.cfg.footerNote)}</p>${S.cfg.telegramChannelUrl ? `<a class="btn btn-tg sm" href="${esc(S.cfg.telegramChannelUrl)}" target="_blank" rel="noopener"><i class="fa-brands fa-telegram"></i><span>Join our Telegram</span></a>` : ''}</footer>`;
   return `${heroBlock()}<div class="wrap">
-    <section class="cat-strip"><div class="section-head"><h2>Browse Categories</h2><button class="link" data-act="go" data-to="categories">See all <i class="fa-solid fa-arrow-right"></i></button></div>
+    ${promoBannerHtml()}<section class="cat-strip"><div class="section-head"><h2>Browse Categories</h2><button class="link" data-act="go" data-to="categories">See all <i class="fa-solid fa-arrow-right"></i></button></div>
     <div class="gboxes strip no-sb">${boxes}</div></section>
     ${browseBlock()}${foot}</div>`;
+}
+function promoBannerHtml() {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const list = (S.cfg.promotions || []).filter(p => !p.expires_at || Number(p.expires_at) > nowSec);
+  if (!list.length) return '';
+  return '<section class="promo-wrap">' + list.map(p => {
+    const thumb = p.media && /^https?:\/\//i.test(p.media) ? `<img class="promo-thumb" src="${esc(p.media)}" alt="">` : '<div class="promo-ico"><i class="fa-solid fa-bullhorn"></i></div>';
+    return `<a class="promo-card" href="${esc(p.url)}" target="_blank" rel="noopener">${thumb}<div class="file-main"><span class="promo-tag">Sponsored</span><b>${esc(p.title)}</b>${p.desc ? `<small class="muted">${esc(p.desc)}</small>` : ''}</div><i class="fa-solid fa-arrow-up-right-from-square muted"></i></a>`;
+  }).join('') + '</section>';
+}
+function renderPromotion() {
+  const plan = S.promoPlan || '2';
+  const ptype = S.promoType || 'Post';
+  const plans = [
+    { d: '1', name: '1 Day', price: '₹99', tag: '24 Hours' },
+    { d: '2', name: '2 Days', price: '₹179', tag: 'Popular' },
+    { d: '7', name: '7 Days', price: '₹499', tag: 'Best Value' }
+  ];
+  const types = ['Post', 'Image', 'Video', 'Title / Text', 'Other'];
+  return `<div class="wrap">${pageHead('Promote With Us', 'Feature your channel, image, video or brand on App, Mobile & PC')}
+    <section class="panel form-card">
+      <div class="promo-plans">${plans.map(p => `<button type="button" class="promo-plan ${plan === p.d ? 'active' : ''}" data-act="promoplan" data-v="${p.d}"><small>${p.tag}</small><div style="font-weight:800;font-size:13.5px;margin-top:2px">${p.name}</div><b>${p.price}</b></button>`).join('')}</div>
+      <div class="field"><span>Promotion Format *</span>
+        <div class="promo-types">${types.map(t => `<button type="button" class="promo-type ${ptype === t ? 'active' : ''}" data-act="promotype" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      </div>
+      <label class="field ${ptype === 'Other' ? '' : 'hidden'}" id="promoOtherWrap"><span>Specify Other Format *</span><input id="promoOther" maxlength="60" placeholder="e.g. App, Website, Reel, Poll..."></label>
+      <label class="field"><span>Title / Brand / Channel Name *</span><input id="promoTitle" maxlength="100" placeholder="e.g. My Telegram Channel"></label>
+      <label class="field"><span>Target Link or Image/Video URL *</span><input id="promoLink" maxlength="250" placeholder="https://t.me/yourchannel"></label>
+      <label class="field"><span>Text / Description</span><textarea id="promoDesc" rows="2" maxlength="300" placeholder="Short message or caption to display..."></textarea></label>
+      <label class="field"><span>Your Telegram @username / Contact *</span><input id="promoContact" maxlength="80" placeholder="@yourusername"></label>
+      <button class="btn btn-red wide" id="promoSend" data-act="promosend"><i class="fa-solid fa-bullhorn"></i><span>Book Promotion</span></button>
+    </section></div>`;
+}
+async function sendPromotion() {
+  const title = ($('#promoTitle').value || '').trim();
+  const link = ($('#promoLink').value || '').trim();
+  const contact = ($('#promoContact').value || '').trim();
+  const desc = ($('#promoDesc').value || '').trim();
+  const otherVal = ($('#promoOther') ? $('#promoOther').value : '').trim();
+  const ptype = (S.promoType || 'Post') === 'Other' ? (otherVal || 'Other') : (S.promoType || 'Post');
+  if (!title || !link) return toast('Please enter Title & Link!');
+  const planMap = { '1': '1 Day (₹99)', '2': '2 Days (₹179)', '7': '7 Days (₹499)' };
+  const pLabel = planMap[S.promoPlan || '2'] || '2 Days (₹179)';
+  const btn = $('#promoSend'), lbl = $('span', btn);
+  btn.disabled = true; lbl.textContent = 'Sending…';
+  try {
+    const r = await fetch(`${API}/api/request`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'promotion', title: `[${pLabel} • ${ptype}] ${title}`, details: `Link/Media: ${link}${desc ? ' | ' + desc : ''}`, contact }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.ok) { ['#promoTitle', '#promoLink', '#promoDesc', '#promoContact', '#promoOther'].forEach(i => { const el = $(i); if (el) el.value = ''; }); toast('Promotion request sent to Admin! We will contact you soon.', 4000); }
+    else toast(d.error || 'Could not send. Try again.');
+  } catch (e) { toast('Could not reach the server.'); }
+  finally { btn.disabled = false; lbl.textContent = 'Book Promotion'; }
 }
 function renderCategories() { return `<div class="wrap">${pageHead(S.cfg.navCategories, 'Pick a category to explore')}<div class="gboxes full">${GENRES.map(genreBox).join('')}</div></div>`; }
 function renderGenre(g) { S.view = { genre: g, q: '' }; return `<div class="wrap">${pageHead(g, 'Browse by category')}${browseBlock()}</div>`; }
@@ -780,7 +834,7 @@ function fileRow(m, i) {
   const f = m.files[i];
   const tg = useTelegramBot(f);
   const hrs = Number(S.cfg.autoDeleteHours != null ? S.cfg.autoDeleteHours : 5);
-  const sub = esc(f.language || m.languages || '') + (tg && hrs > 0 ? ` • Auto-deletes in ${hrs}h` : '');
+  const sub = esc(f.language || m.languages || '');
   return `<div class="file-row"><div class="file-ico ${tg ? 'tg' : ''}"><i class="${tg ? 'fa-brands fa-telegram' : 'fa-solid fa-film'}"></i></div>
     <div class="file-main"><b>${esc(f.quality)}</b><small class="muted">${sub}</small></div>
     <span class="size ${tg ? 'tg' : ''}">${esc(f.size)}</span>
@@ -904,7 +958,7 @@ function cleanup() {
   if (S.observer) { S.observer.disconnect(); S.observer = null; }
 }
 function setActiveNav() {
-  const map = { home: 'home', search: 'home', categories: 'categories', genre: 'categories', downloads: 'downloads', mylist: 'mylist', request: 'request' };
+  const map = { home: 'home', search: 'home', categories: 'categories', genre: 'categories', downloads: 'downloads', mylist: 'mylist' };
   const cur = map[S.route] || '';
   $$('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === cur));
 }
@@ -920,6 +974,7 @@ function render(soft) {
   let html = '';
   switch (S.route) {
     case 'categories': html = renderCategories(); break;
+    case 'promotion': html = renderPromotion(); break;
     case 'genre': html = renderGenre(arg); break;
     case 'search': html = renderSearch(arg); break;
     case 'mylist': html = renderList('mylist'); break;
@@ -990,6 +1045,9 @@ document.addEventListener('click', e => {
     case 'retry': location.reload(); break;
     case 'reqtype': setReqType(el.dataset.v); break;
     case 'reqsend': sendRequest(); break;
+    case 'promoplan': S.promoPlan = el.dataset.v; $$('.promo-plan').forEach(b => b.classList.toggle('active', b.dataset.v === S.promoPlan)); break;
+    case 'promotype': S.promoType = el.dataset.v; $$('.promo-type').forEach(b => b.classList.toggle('active', b.dataset.v === S.promoType)); const ow = $('#promoOtherWrap'); if (ow) ow.classList.toggle('hidden', S.promoType !== 'Other'); break;
+    case 'promosend': sendPromotion(); break;
     case 'searchpage': go('search'); break;
   }
 });
@@ -1180,7 +1238,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
 </style>
 <script id="gsj-script">
 (function () {
-  var KEY_SEEN = 'gs_join_seen', KEY_CFG = 'gs_join_cfg';
+  var KEY_SEEN = 'gs_join_seen', KEY_CFG = 'gs_join_cfg', KEY_JOINED = 'gs_joined_forever';
   var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website-581h.onrender.com';
   var shown = false, root = null;
   function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
@@ -1220,7 +1278,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
     q('.gsj-text').textContent = d.text || 'Get new movies, HD download links & instant updates. Join now and never miss a release!';
     q('.gsj-lbl').textContent = d.button || 'Join Now';
     q('.gsj-btn').href = d.url.trim();
-    q('.gsj-btn').addEventListener('click', function () { setTimeout(close, 250); });
+    q('.gsj-btn').addEventListener('click', function () { try { localStorage.setItem(KEY_JOINED, '1'); } catch (e) {} setTimeout(close, 250); });
     q('.gsj-x').addEventListener('click', close);
     q('.gsj-later').addEventListener('click', close);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
@@ -1230,6 +1288,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
     setTimeout(function () { var b = q('.gsj-btn'); if (b && b.focus) try { b.focus({ preventScroll: true }); } catch (e) {} }, 450);
   }
   function start() {
+    try { if (localStorage.getItem(KEY_JOINED) === '1') return; } catch (e) {}
     if (sget(KEY_SEEN)) return;
     var cached = null; try { cached = JSON.parse(localStorage.getItem(KEY_CFG) || 'null'); } catch (e) {}
     if (cached && cached.on !== false && valid(cached.url)) show(cached);
@@ -1305,5 +1364,6 @@ html[data-theme=light] .gsapp-x{color:#334155;background:rgba(15,23,42,.08);bord
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
+<script src="app_settings.js" defer></script>
 </body>
 </html>

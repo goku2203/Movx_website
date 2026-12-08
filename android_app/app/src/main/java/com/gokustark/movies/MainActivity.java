@@ -56,6 +56,16 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public boolean joinReady() { return joinGate; }
 
+        @JavascriptInterface
+        public boolean isNotifyEnabled() {
+            return getSharedPreferences("gs_app_prefs", MODE_PRIVATE).getBoolean("notify_enabled", true);
+        }
+
+        @JavascriptInterface
+        public void setNotifyEnabled(boolean enabled) {
+            getSharedPreferences("gs_app_prefs", MODE_PRIVATE).edit().putBoolean("notify_enabled", enabled).apply();
+        }
+
         /** Instant native download bridge called directly by the website Download button */
         @JavascriptInterface
         public void downloadMovie(String url) {

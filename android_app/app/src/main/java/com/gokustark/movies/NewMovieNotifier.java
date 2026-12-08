@@ -129,6 +129,9 @@ public class NewMovieNotifier extends JobService {
 
     public static void showNotification(Context ctx, int movieId, String title, String year, String genre, String quality, String lang) {
         try {
+            if (!ctx.getSharedPreferences("gs_app_prefs", Context.MODE_PRIVATE).getBoolean("notify_enabled", true)) {
+                return;
+            }
             if (Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
                             != PackageManager.PERMISSION_GRANTED) {

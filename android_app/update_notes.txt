@@ -1,4 +1,5 @@
-🖼️ 𝗖𝗹𝗲𝗮𝗿 𝗣𝗼𝘀𝘁𝗲𝗿𝘀: Movie title moved cleanly below posters
-➕ 𝟮𝟬+ 𝗠𝗼𝗿𝗲 𝗕𝘂𝘁𝘁𝗼𝗻: Smooth 20-poster loading with More button
-📥 𝗗𝗼𝘄𝗻𝗹𝗼𝗮𝗱𝘀 𝗕𝗮𝗱𝗴𝗲 𝗙𝗶𝘅: Accurate count when items are deleted
-✨ 𝗔𝗻𝗶𝗺𝗮𝘁𝗲𝗱 𝗡𝗘𝗪 & 𝗢𝗿𝗱𝗲𝗿: Shimmer NEW tag + 480p → 4K order
+🎄 𝗖𝗵𝗿𝗶𝘀𝘁𝗺𝗮𝘀 𝗘𝗱𝗶𝘁𝗶𝗼𝗻: Animated snow intro, fairy lights & festive UI
+⚙️ 𝗔𝗽𝗽 𝗦𝗲𝘁𝘁𝗶𝗻𝗴𝘀: Notification toggle, Theme, Snow, Request & Clear Cache
+📢 𝗣𝗿𝗼𝗺𝗼𝘁𝗲 𝗪𝗶𝘁𝗵 𝗨𝘀: 1d / 2d / 7d plans (Post, Image, Video, Text & Other)
+✅ 𝗦𝗺𝗮𝗿𝘁 𝗝𝗼𝗶𝗻 𝗣𝗼𝗽𝘂𝗽: One-time popup for users who join our channel
+🚀 𝗖𝗹𝗲𝗮𝗻 𝗨𝗜 & 𝗙𝗶𝘅𝗲𝘀: 4-tab nav, custom loader, clean categories & DB fix

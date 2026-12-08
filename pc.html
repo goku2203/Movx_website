@@ -182,7 +182,7 @@ html:not([data-theme=light]) .sheet{background:rgba(22,28,44,.62)}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.sheet-head h3{font-size:17px;display:flex;gap:8px;align-items:center}
 .sheet-title{font-weight:800;font-size:16px;margin-bottom:2px}
 .video{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000}.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-:root{--cols:6;--gap:20px;--pad:32px;--hdr:76px;--gcols:4;--gw:210px;--gh:118px;--hw:190px;--hero-h:min(88vh,820px);--hero-pad:0 var(--pad) 92px;--hero-shade:linear-gradient(90deg,rgba(7,9,14,.96) 0%,rgba(7,9,14,.78) 42%,rgba(7,9,14,.08) 100%),linear-gradient(0deg,rgba(7,9,14,1) 0%,rgba(7,9,14,0) 34%);--dh:62vh;--fab-top:96px;--toast-b:28px}
+:root{--cols:5;--gap:20px;--pad:32px;--hdr:76px;--gcols:4;--gw:210px;--gh:118px;--hw:190px;--hero-h:min(88vh,820px);--hero-pad:0 var(--pad) 92px;--hero-shade:linear-gradient(90deg,rgba(7,9,14,.96) 0%,rgba(7,9,14,.78) 42%,rgba(7,9,14,.08) 100%),linear-gradient(0deg,rgba(7,9,14,1) 0%,rgba(7,9,14,0) 34%);--dh:62vh;--fab-top:96px;--toast-b:28px}
 .announce{position:fixed;top:0;left:0;right:0}
 body.has-announce #topbar{top:34px}
 #topbar{position:fixed;top:0;left:0;right:0;z-index:60;height:var(--hdr);padding:0 var(--pad);display:flex;align-items:center;justify-content:space-between;gap:24px;background:linear-gradient(180deg,rgba(7,9,14,.85),transparent);transition:background .3s,border-color .3s;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:1px solid transparent}
@@ -218,10 +218,13 @@ html[data-theme=light] body:not(.scrolled):not([data-route=home]):not([data-rout
 @media(max-width:1250px){:root{--cols:5}}
 @media(max-width:1000px){:root{--cols:4;--pad:22px}.nav{gap:2px}.nav button{padding:8px 10px}.search input{width:200px}.search input:focus{width:240px}.left{gap:20px}.d-body{grid-template-columns:200px 1fr}.d-poster{width:200px}}
 @media(max-width:760px){:root{--cols:3;--gcols:2}.nav button .lbl{display:none}.d-body{grid-template-columns:1fr;grid-template-areas:"poster" "main" "info" "cta" "sim"}.d-poster{width:160px}.d-main{padding-top:0}}
+#gsPcLoader{position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .26s ease}#gsPcLoader.show{opacity:1}.gs-loader-orb{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 14px 36px rgba(0,0,0,.48);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}.gs-loader-ring{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.16);border-top-color:#ef4444;border-right-color:#fbbf24;border-bottom-color:#10b981;animation:spin .85s linear infinite}
+.promo-wrap{margin:16px 0 4px;display:flex;flex-direction:column;gap:10px}.promo-card{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:20px;background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(229,9,20,.14));border:1px solid rgba(251,191,36,.36);box-shadow:var(--glass-hi),var(--shadow);text-decoration:none;color:var(--text);transition:transform .2s;overflow:hidden}.promo-card:hover{transform:translateY(-2px)}.promo-thumb{width:54px;height:54px;border-radius:14px;object-fit:cover;flex:none;border:1px solid rgba(255,255,255,.22)}.promo-ico{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}.promo-tag{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24}.promo-plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.promo-plan{padding:14px 10px;border-radius:18px;text-align:center;background:var(--glass);border:1.5px solid var(--glass-b);cursor:pointer;transition:.2s}.promo-plan.active{background:linear-gradient(135deg,rgba(229,9,20,.22),rgba(245,158,11,.22));border-color:#fbbf24;box-shadow:0 8px 22px rgba(245,158,11,.22)}.promo-plan b{display:block;font-size:18px;margin-top:3px}.promo-plan small{font-size:11px;color:var(--muted)}.promo-types{display:flex;flex-wrap:wrap;gap:7px}.promo-type{padding:7px 13px;border-radius:999px;font-size:12px;font-weight:700;background:var(--glass);border:1px solid var(--glass-b);color:var(--muted);cursor:pointer;transition:.2s}.promo-type.active{color:#fff;background:linear-gradient(135deg,rgba(229,9,20,.9),rgba(245,158,11,.9));border-color:rgba(255,255,255,.35)}
 </style>
 </head>
 <body data-route="home">
 <div id="progress"></div>
+<div id="gsPcLoader" aria-hidden="true"><div class="gs-loader-orb"><div class="gs-loader-ring"></div></div></div>
 <div id="announceBar" class="announce hidden"></div>
 <header id="topbar">
   <div class="left">
@@ -420,6 +423,7 @@ function progress(p) {
     if (el) el.classList.toggle('show', p > 0 && p < 100);
     return;
   }
+  const pl = $('#gsPcLoader'); if (pl) pl.classList.toggle('show', p > 0 && p < 100);
   const b = $('#progress'); if (!b) return;
   if (p <= 0) { b.style.opacity = '0'; setTimeout(() => b.style.width = '0%', 300); }
   else { b.style.opacity = '1'; b.style.width = p + '%'; }
@@ -599,7 +603,7 @@ function movieCard(m) {
 const pageHead = (title, sub) => `<div class="page-head"><button class="icon-btn" data-act="back" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button><div class="ph-text"><h2>${esc(title)}</h2>${sub ? `<p class="muted">${esc(sub)}</p>` : ''}</div></div>`;
 const emptyBox = (icon, title, text, btn) => `<div class="empty"><div class="empty-ico"><i class="fa-solid ${icon}"></i></div><h3>${esc(title)}</h3><p class="muted">${esc(text)}</p>${btn || ''}</div>`;
 const genreCount = g => S.movies.reduce((n, m) => n + (genresOf(m).includes(g) ? 1 : 0), 0);
-const genreBox = g => `<button class="gbox" data-act="genre" data-v="${esc(g.name)}" style="--c1:${g.c1};--c2:${g.c2}"><i class="fa-solid ${g.icon}"></i><span class="gname">${esc(g.name)}</span><small>${genreCount(g.name)} movies</small></button>`;
+const genreBox = g => `<button class="gbox" data-act="genre" data-v="${esc(g.name)}" style="--c1:${g.c1};--c2:${g.c2}"><i class="fa-solid ${g.icon}"></i><span class="gname">${esc(g.name)}</span></button>`;
 const langChips = () => ['All', ...LANGS].map(l => `<button class="chip ${S.lang === l ? 'active' : ''}" data-act="lang" data-v="${l}">${l === 'All' ? 'All Languages' : l}</button>`).join('');
 const sortSelect = () => `<select id="sortSelect" data-change="sort" aria-label="Sort">
   <option value="latest" ${S.sort === 'latest' ? 'selected' : ''}>Latest</option>
@@ -743,9 +747,62 @@ function renderHome() {
   const boxes = GENRES.map(genreBox).join('');
   const foot = `<footer class="foot muted small"><p>${esc(S.cfg.footerNote)}</p>${S.cfg.telegramChannelUrl ? `<a class="btn btn-tg sm" href="${esc(S.cfg.telegramChannelUrl)}" target="_blank" rel="noopener"><i class="fa-brands fa-telegram"></i><span>Join our Telegram</span></a>` : ''}</footer>`;
   return `${heroBlock()}<div class="wrap">
-    <section class="cat-strip"><div class="section-head"><h2>Browse Categories</h2><button class="link" data-act="go" data-to="categories">See all <i class="fa-solid fa-arrow-right"></i></button></div>
+    ${promoBannerHtml()}<section class="cat-strip"><div class="section-head"><h2>Browse Categories</h2><button class="link" data-act="go" data-to="categories">See all <i class="fa-solid fa-arrow-right"></i></button></div>
     <div class="gboxes strip no-sb">${boxes}</div></section>
     ${browseBlock()}${foot}</div>`;
+}
+function promoBannerHtml() {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const list = (S.cfg.promotions || []).filter(p => !p.expires_at || Number(p.expires_at) > nowSec);
+  if (!list.length) return '';
+  return '<section class="promo-wrap">' + list.map(p => {
+    const thumb = p.media && /^https?:\/\//i.test(p.media) ? `<img class="promo-thumb" src="${esc(p.media)}" alt="">` : '<div class="promo-ico"><i class="fa-solid fa-bullhorn"></i></div>';
+    return `<a class="promo-card" href="${esc(p.url)}" target="_blank" rel="noopener">${thumb}<div class="file-main"><span class="promo-tag">Sponsored</span><b>${esc(p.title)}</b>${p.desc ? `<small class="muted">${esc(p.desc)}</small>` : ''}</div><i class="fa-solid fa-arrow-up-right-from-square muted"></i></a>`;
+  }).join('') + '</section>';
+}
+function renderPromotion() {
+  const plan = S.promoPlan || '2';
+  const ptype = S.promoType || 'Post';
+  const plans = [
+    { d: '1', name: '1 Day', price: '₹99', tag: '24 Hours' },
+    { d: '2', name: '2 Days', price: '₹179', tag: 'Popular' },
+    { d: '7', name: '7 Days', price: '₹499', tag: 'Best Value' }
+  ];
+  const types = ['Post', 'Image', 'Video', 'Title / Text', 'Other'];
+  return `<div class="wrap">${pageHead('Promote With Us', 'Feature your channel, image, video or brand on App, Mobile & PC')}
+    <section class="panel form-card">
+      <div class="promo-plans">${plans.map(p => `<button type="button" class="promo-plan ${plan === p.d ? 'active' : ''}" data-act="promoplan" data-v="${p.d}"><small>${p.tag}</small><div style="font-weight:800;font-size:13.5px;margin-top:2px">${p.name}</div><b>${p.price}</b></button>`).join('')}</div>
+      <div class="field"><span>Promotion Format *</span>
+        <div class="promo-types">${types.map(t => `<button type="button" class="promo-type ${ptype === t ? 'active' : ''}" data-act="promotype" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      </div>
+      <label class="field ${ptype === 'Other' ? '' : 'hidden'}" id="promoOtherWrap"><span>Specify Other Format *</span><input id="promoOther" maxlength="60" placeholder="e.g. App, Website, Reel, Poll..."></label>
+      <label class="field"><span>Title / Brand / Channel Name *</span><input id="promoTitle" maxlength="100" placeholder="e.g. My Telegram Channel"></label>
+      <label class="field"><span>Target Link or Image/Video URL *</span><input id="promoLink" maxlength="250" placeholder="https://t.me/yourchannel"></label>
+      <label class="field"><span>Text / Description</span><textarea id="promoDesc" rows="2" maxlength="300" placeholder="Short message or caption to display..."></textarea></label>
+      <label class="field"><span>Your Telegram @username / Contact *</span><input id="promoContact" maxlength="80" placeholder="@yourusername"></label>
+      <button class="btn btn-red wide" id="promoSend" data-act="promosend"><i class="fa-solid fa-bullhorn"></i><span>Book Promotion</span></button>
+    </section></div>`;
+}
+async function sendPromotion() {
+  const title = ($('#promoTitle').value || '').trim();
+  const link = ($('#promoLink').value || '').trim();
+  const contact = ($('#promoContact').value || '').trim();
+  const desc = ($('#promoDesc').value || '').trim();
+  const otherVal = ($('#promoOther') ? $('#promoOther').value : '').trim();
+  const ptype = (S.promoType || 'Post') === 'Other' ? (otherVal || 'Other') : (S.promoType || 'Post');
+  if (!title || !link) return toast('Please enter Title & Link!');
+  const planMap = { '1': '1 Day (₹99)', '2': '2 Days (₹179)', '7': '7 Days (₹499)' };
+  const pLabel = planMap[S.promoPlan || '2'] || '2 Days (₹179)';
+  const btn = $('#promoSend'), lbl = $('span', btn);
+  btn.disabled = true; lbl.textContent = 'Sending…';
+  try {
+    const r = await fetch(`${API}/api/request`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'promotion', title: `[${pLabel} • ${ptype}] ${title}`, details: `Link/Media: ${link}${desc ? ' | ' + desc : ''}`, contact }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.ok) { ['#promoTitle', '#promoLink', '#promoDesc', '#promoContact', '#promoOther'].forEach(i => { const el = $(i); if (el) el.value = ''; }); toast('Promotion request sent to Admin! We will contact you soon.', 4000); }
+    else toast(d.error || 'Could not send. Try again.');
+  } catch (e) { toast('Could not reach the server.'); }
+  finally { btn.disabled = false; lbl.textContent = 'Book Promotion'; }
 }
 function renderCategories() { return `<div class="wrap">${pageHead(S.cfg.navCategories, 'Pick a category to explore')}<div class="gboxes full">${GENRES.map(genreBox).join('')}</div></div>`; }
 function renderGenre(g) { S.view = { genre: g, q: '' }; return `<div class="wrap">${pageHead(g, 'Browse by category')}${browseBlock()}</div>`; }
@@ -773,7 +830,7 @@ function fileRow(m, i) {
   const f = m.files[i];
   const tg = useTelegramBot(f);
   const hrs = Number(S.cfg.autoDeleteHours != null ? S.cfg.autoDeleteHours : 5);
-  const sub = esc(f.language || m.languages || '') + (tg && hrs > 0 ? ` • Auto-deletes in ${hrs}h` : '');
+  const sub = esc(f.language || m.languages || '');
   return `<div class="file-row"><div class="file-ico ${tg ? 'tg' : ''}"><i class="${tg ? 'fa-brands fa-telegram' : 'fa-solid fa-film'}"></i></div>
     <div class="file-main"><b>${esc(f.quality)}</b><small class="muted">${sub}</small></div>
     <span class="size ${tg ? 'tg' : ''}">${esc(f.size)}</span>
@@ -913,6 +970,7 @@ function render(soft) {
   let html = '';
   switch (S.route) {
     case 'categories': html = renderCategories(); break;
+    case 'promotion': html = renderPromotion(); break;
     case 'genre': html = renderGenre(arg); break;
     case 'search': html = renderSearch(arg); break;
     case 'mylist': html = renderList('mylist'); break;
@@ -983,6 +1041,9 @@ document.addEventListener('click', e => {
     case 'retry': location.reload(); break;
     case 'reqtype': setReqType(el.dataset.v); break;
     case 'reqsend': sendRequest(); break;
+    case 'promoplan': S.promoPlan = el.dataset.v; $$('.promo-plan').forEach(b => b.classList.toggle('active', b.dataset.v === S.promoPlan)); break;
+    case 'promotype': S.promoType = el.dataset.v; $$('.promo-type').forEach(b => b.classList.toggle('active', b.dataset.v === S.promoType)); const ow = $('#promoOtherWrap'); if (ow) ow.classList.toggle('hidden', S.promoType !== 'Other'); break;
+    case 'promosend': sendPromotion(); break;
     case 'searchpage': go('search'); break;
   }
 });
@@ -1164,7 +1225,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
 </style>
 <script id="gsj-script">
 (function () {
-  var KEY_SEEN = 'gs_join_seen', KEY_CFG = 'gs_join_cfg';
+  var KEY_SEEN = 'gs_join_seen', KEY_CFG = 'gs_join_cfg', KEY_JOINED = 'gs_joined_forever';
   var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website-581h.onrender.com';
   var shown = false, root = null;
   function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
@@ -1204,7 +1265,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
     q('.gsj-text').textContent = d.text || 'Get new movies, HD download links & instant updates. Join now and never miss a release!';
     q('.gsj-lbl').textContent = d.button || 'Join Now';
     q('.gsj-btn').href = d.url.trim();
-    q('.gsj-btn').addEventListener('click', function () { setTimeout(close, 250); });
+    q('.gsj-btn').addEventListener('click', function () { try { localStorage.setItem(KEY_JOINED, '1'); } catch (e) {} setTimeout(close, 250); });
     q('.gsj-x').addEventListener('click', close);
     q('.gsj-later').addEventListener('click', close);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
@@ -1214,6 +1275,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
     setTimeout(function () { var b = q('.gsj-btn'); if (b && b.focus) try { b.focus({ preventScroll: true }); } catch (e) {} }, 450);
   }
   function start() {
+    try { if (localStorage.getItem(KEY_JOINED) === '1') return; } catch (e) {}
     if (sget(KEY_SEEN)) return;
     var cached = null; try { cached = JSON.parse(localStorage.getItem(KEY_CFG) || 'null'); } catch (e) {}
     if (cached && cached.on !== false && valid(cached.url)) show(cached);

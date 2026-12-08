@@ -966,6 +966,17 @@ async def get_site_config() -> dict:
     overrides = await load_overrides()
     cfg.update({k: v for k, v in overrides.items() if not k.startswith("_")})
     cfg.update(delivery_bot.get_public_config())
+    # Auto-filter & remove expired promotions
+    now_ts = int(time.time())
+    promos = overrides.get("_promotions") or []
+    active_promos = [p for p in promos if int(p.get("expires_at", 0)) > now_ts]
+    if len(active_promos) != len(promos):
+        overrides["_promotions"] = active_promos
+        try:
+            await save_overrides(overrides)
+        except Exception:
+            pass
+    cfg["promotions"] = active_promos
     return cfg
 
 
@@ -980,6 +991,115 @@ async def cmd_announce(client: Client, message: Message):
     cfg["announcement"] = text
     await save_overrides(cfg)
     await message.reply_text(f"📢 Announcement set:\n{text}")
+
+
+PENDING_PROMOS = {}
+
+@bot.on_message(filters.command("add_promotion") & filters.private)
+async def cmd_add_promotion(client: Client, message: Message):
+    if not await owner_only(message):
+        return
+    raw = message.text.split(None, 1)[1].strip() if len(message.text.split(None, 1)) > 1 else ""
+    if not raw or "|" not in raw:
+        return await message.reply_text(
+            "📢 <b>Add Promotion (Auto-Expires Automatically)</b>\n\n"
+            "Send in this format:\n"
+            "<code>/add_promotion Title | Short Description | https://your-link</code>\n\n"
+            "Example:\n"
+            "<code>/add_promotion IPL Live Updates | Join for instant match alerts! | https://t.me/mychannel</code>\n\n"
+            "Then tap <b>1 Day</b>, <b>2 Days</b>, or <b>7 Days</b> — it will automatically remove itself when time ends!",
+            parse_mode=enums.ParseMode.HTML,
+        )
+    parts = [p.strip() for p in raw.split("|")]
+    title = parts[0][:90] if len(parts) > 0 else ""
+    desc = parts[1][:180] if len(parts) > 1 else ""
+    url = parts[2][:300] if len(parts) > 2 else ""
+    media = parts[3][:350] if len(parts) > 3 else ""
+    if not title or not url.startswith(("http://", "https://", "tg://")):
+        return await message.reply_text("❌ Please include a valid Title and https:// or tg:// link separated by |")
+    pid = str(int(time.time()))
+    PENDING_PROMOS[pid] = {"id": pid, "title": title, "desc": desc, "url": url, "media": media}
+    from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+    kb = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⚡ 1 Day", callback_data=f"promo_set_{pid}_1"),
+            InlineKeyboardButton("🔥 2 Days", callback_data=f"promo_set_{pid}_2"),
+            InlineKeyboardButton("👑 7 Days", callback_data=f"promo_set_{pid}_7"),
+        ],
+        [InlineKeyboardButton("❌ Cancel", callback_data=f"promo_cancel_{pid}")],
+    ])
+    await message.reply_text(
+        f"📢 <b>Choose Promotion Duration</b>\n\n<b>Title:</b> {html.escape(title)}\n<b>Info:</b> {html.escape(desc or '—')}\n<b>Link:</b> {html.escape(url)}",
+        parse_mode=enums.ParseMode.HTML,
+        reply_markup=kb,
+        disable_web_page_preview=True,
+    )
+
+
+@bot.on_message(filters.command("promotions") & filters.private)
+async def cmd_list_promotions(client: Client, message: Message):
+    if not await owner_only(message):
+        return
+    cfg = await load_overrides()
+    now_ts = int(time.time())
+    promos = [p for p in (cfg.get("_promotions") or []) if int(p.get("expires_at", 0)) > now_ts]
+    if len(promos) != len(cfg.get("_promotions") or []):
+        cfg["_promotions"] = promos
+        await save_overrides(cfg)
+    if not promos:
+        return await message.reply_text("No active promotions right now. Use /add_promotion to add one.")
+    from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+    lines, btns = [], []
+    for i, p in enumerate(promos, 1):
+        rem_h = max(1, int((int(p["expires_at"]) - now_ts) / 3600))
+        lines.append(f"{i}. <b>{html.escape(p['title'])}</b> — expires in ~{rem_h}h")
+        btns.append([InlineKeyboardButton(f"🗑 Remove: {p['title'][:24]}", callback_data=f"promo_del_{p['id']}")])
+    await message.reply_text(
+        "📢 <b>Active Promotions</b>\n\n" + "\n".join(lines),
+        parse_mode=enums.ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup(btns),
+    )
+
+
+@bot.on_callback_query(filters.regex(r"^promo_"))
+async def on_promo_callback(client: Client, cb):
+    uid = cb.from_user.id if cb.from_user else 0
+    if not OWNER_ID or uid != OWNER_ID:
+        return await cb.answer("Owner only!", show_alert=True)
+    data = cb.data
+    if data.startswith("promo_cancel_"):
+        PENDING_PROMOS.pop(data.split("_", 2)[2], None)
+        await cb.answer("Cancelled")
+        return await cb.message.edit_text("❌ Promotion cancelled.")
+    if data.startswith("promo_del_"):
+        pid = data.split("_", 2)[2]
+        cfg = await load_overrides()
+        cfg["_promotions"] = [p for p in (cfg.get("_promotions") or []) if str(p.get("id")) != pid]
+        await save_overrides(cfg)
+        await cb.answer("Removed!")
+        return await cb.message.edit_text("🗑 Promotion removed from App, Mobile & PC.")
+    m = re.fullmatch(r"promo_set_([^_]+)_(\d+)", data)
+    if m:
+        pid, days = m.group(1), int(m.group(2))
+        item = PENDING_PROMOS.pop(pid, None)
+        if not item:
+            return await cb.answer("Expired button — run /add_promotion again.", show_alert=True)
+        now_ts = int(time.time())
+        item["days"] = days
+        item["created_at"] = now_ts
+        item["expires_at"] = now_ts + days * 86400
+        cfg = await load_overrides()
+        promos = [p for p in (cfg.get("_promotions") or []) if int(p.get("expires_at", 0)) > now_ts]
+        promos.insert(0, item)
+        cfg["_promotions"] = promos[:10]
+        await save_overrides(cfg)
+        await cb.answer(f"Live for {days} day(s)!")
+        return await cb.message.edit_text(
+            f"✅ <b>Promotion Live for {days} Day(s)!</b>\n\n"
+            f"📌 <b>{html.escape(item['title'])}</b>\n"
+            f"⏳ Auto-removes automatically after <b>{days * 24} hours</b>.",
+            parse_mode=enums.ParseMode.HTML,
+        )
 
 
 @bot.on_message(filters.command("clearannounce") & filters.private)
@@ -1142,6 +1262,7 @@ async def fix_existing_posters(client: Client, message: Message):
                     or not doc.get("director")
                     or "(" in old_title
                     or "@" in old_title
+                    or bool(re.match(r"^\s*\d{1,2}[\s.\-\)]+[A-Za-z]", old_title))
                 )
                 if needs_fix:
                     tmdb_info = await fetch_tmdb_details(http_session, clean_title, year or str(doc.get("year", "")))
@@ -1258,6 +1379,12 @@ async def handle_home(request):
 
 async def handle_site_config(request):
     return web.json_response(await get_site_config(), headers={**CORS_HEADERS, "Cache-Control": "no-cache"})
+
+
+async def handle_app_settings_js(request):
+    if os.path.exists("app_settings.js"):
+        return web.FileResponse("app_settings.js", headers={**CORS_HEADERS, "Cache-Control": "no-cache"})
+    return web.Response(status=404, text="// app_settings.js not found")
 
 
 async def handle_health_check(request):
@@ -1401,7 +1528,7 @@ async def handle_user_request(request):
     except Exception:
         return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400, headers=CORS_HEADERS)
 
-    req_type = "problem" if data.get("type") == "problem" else "movie"
+    req_type = data.get("type") if data.get("type") in ("problem", "promotion") else "movie"
     title = str(data.get("title") or "").strip()[:140]
     details = str(data.get("details") or "").strip()[:600]
     contact = str(data.get("contact") or "").strip()[:80]
@@ -1427,7 +1554,7 @@ async def handle_user_request(request):
             json.dump(existing[:100], f, indent=2, ensure_ascii=False)
 
     if ALERT_CHAT_ID:
-        badge = "🛠 <b>Problem Report</b>" if req_type == "problem" else "🎬 <b>New Movie Request</b>"
+        badge = "📢 <b>New Promotion Inquiry</b>" if req_type == "promotion" else ("🛠 <b>Problem Report</b>" if req_type == "problem" else "🎬 <b>New Movie Request</b>")
         msg_text = (
             f"{badge}\n\n"
             f"📌 <b>Title:</b> {html.escape(title)}\n"
@@ -1842,6 +1969,7 @@ async def start_services():
     web_app.router.add_get("/", handle_home)
     web_app.router.add_get("/index.html", handle_home)
     web_app.router.add_get("/m", handle_home)
+    web_app.router.add_get("/app_settings.js", handle_app_settings_js)
     web_app.router.add_get("/health", handle_health_check)
     web_app.router.add_get("/api/config", handle_site_config)
     web_app.router.add_get("/api/movies", handle_get_movies)

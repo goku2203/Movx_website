@@ -146,7 +146,7 @@ def _strip_usernames_and_junk(raw: str) -> str:
     s = re.sub(r"https?://\S+", " ", s, flags=re.IGNORECASE)
     s = re.sub(r"t\.me/\S+", " ", s, flags=re.IGNORECASE)
     s = re.sub(
-        r"\bwww[\s._-]*1?(?:tamilmv|tamilrockers|tamilblasters)[\s._-]*(?:pw|cafe|to|loan|autos|org|com|net|in|xyz|lol|win)?[\s._\-]*",
+        r"\bwww[\s._-]*1?(?:tamilmv|tamilrockers|tamilblasters)[\s._-]*(?:pw|cafe|to|loan|autos|org|com|net|in|xyz|lol|win|farm|bond|club|vip|cc|me|io|live|pro|site)?[\s._\-]*",
         " ", s, flags=re.IGNORECASE,
     )
 
@@ -168,6 +168,12 @@ def _strip_usernames_and_junk(raw: str) -> str:
         if new_s == s:
             break
         s = new_s
+
+    # Strip numbered collection prefixes (e.g. "01 Hulk", "02 Iron Man", "21.Avengers", "22. Spider-Man")
+    s = re.sub(r"^\s*(?:0\d\s*[.\-\):]?\s+|\d{1,2}\s*[.\-\):]\s*)(?=[A-Za-z])", "", s)
+    # Strip plain 2-digit index prefix when a 4-digit release year is also present (e.g. "10 Captain America ... (2014)")
+    if re.search(r"\b(?:19[4-9]\d|20[0-2]\d)\b", s):
+        s = re.sub(r"^\s*(?:[1-4]\d)\s+(?=[A-Z][a-z]{2,})", "", s)
 
     dup_match = re.match(r"^\(([^()]{2,50})\)\s*-\s*(.+)$", s)
     if dup_match:
