@@ -56,6 +56,7 @@ KNOWN_USERNAMES_OR_PREFIXES = [
     r"@?tamilmovieslink",
     r"@?patrick_botz",
     r"@?vegamovies_orignal",
+    r"@?starflixtamil",
 ]
 
 SKIP_PATTERNS = [
@@ -157,6 +158,8 @@ def _strip_usernames_and_junk(raw: str) -> str:
     s = re.sub(r"^[\s._\-•]*@[A-Za-z0-9_]+[\s._\-:]*", " ", s)
     s = re.sub(r"@[A-Za-z0-9_]+", " ", s)
     s = re.sub(r"^\s*stark\s+(?=[A-Z0-9])", "", s, flags=re.IGNORECASE)
+    # Strip leading collection index numbers like "01 Hulk", "02 Iron Man", "21.Avengers"
+    s = re.sub(r"^\s*0*\d{1,3}(?:\s*[.\-_)\]]\s*|\s+)(?=[A-Za-z])", "", s)
 
     while True:
         new_s = re.sub(

@@ -75,6 +75,21 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void shareApp(String title, String text) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_SUBJECT, title != null ? title : "GokuStark Movies App");
+                    i.putExtra(Intent.EXTRA_TEXT, text != null ? text : "");
+                    startActivity(Intent.createChooser(i, "Share GokuStark App via"));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Unable to share right now", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void notifyNewMovie(String title, String year, String genre, String quality, String lang, int movieId) {
             NewMovieNotifier.showNotification(MainActivity.this, movieId, title, year, genre, quality, lang);
         }

@@ -169,6 +169,9 @@ public class SplashActivity extends AppCompatActivity {
 
         // Loads custom PNG from: android_app/app/src/main/assets/intro.png
         loadIntroImage(logoView);
+        titleView.setText("\uD83C\uDF85 " + getString(R.string.app_name) + " \u2744\uFE0F");
+        tagView.setText("MERRY CHRISTMAS EDITION \u2022 4K & HD");
+
 
         // Start background tasks (unchanged)
         UpdateManager.prefetch(this);   // check for a new version while the intro plays

@@ -230,7 +230,7 @@ html[data-theme=light] .gs-loader-ring{border-color:rgba(15,23,42,.12);border-to
 </head>
 <body data-route="home">
 <div id="progress"></div>
-<div id="gsAppLoader" aria-hidden="true"><div class="gs-loader-orb"><div class="gs-loader-ring"></div></div></div>
+<div id="gsAppLoader" aria-hidden="true"><div class="gs-loader-orb"><i class="fa-regular fa-snowflake" style="font-size:30px;color:#7dd3fc;text-shadow:0 0 12px rgba(125,211,252,.8);animation:spin 2.8s linear infinite"></i></div></div>
 <div id="announceBar" class="announce hidden"></div>
 <header id="topbar">
   <a class="brand" href="#/" aria-label="Home"><span class="brand-name"><span id="brandFirst">Goku</span><span id="brandAccent">Stark</span></span></a>
@@ -747,11 +747,52 @@ function initHero() {
 }
 function heroStep(dir) { const r = S.hero.el; if (r && r._go) r._go(r._pos() + dir); }
 
+let _gsPromoTimer = null;
+function renderPromoBanner() {
+  const list = Array.isArray(S.cfg.promotions) ? S.cfg.promotions : [];
+  const now = Math.floor(Date.now() / 1000);
+  const active = list.filter(x => x && Number(x.expires_at || 0) > now);
+  if (!active.length) return '';
+  const multi = active.length > 1;
+  const slides = active.map((p, idx) => {
+    const mediaUrl = String(p.image || '').trim();
+    const isVid = /\.(mp4|webm|m4v)(\?|$)/i.test(mediaUrl);
+    const mediaHtml = isVid
+      ? `<video src="${esc(mediaUrl)}" muted autoplay loop playsinline style="width:100%;max-height:160px;object-fit:cover;border-radius:12px;margin-bottom:8px;background:#000"></video>`
+      : mediaUrl
+      ? `<img src="${esc(mediaUrl)}" alt="" style="width:100%;max-height:160px;object-fit:cover;border-radius:12px;margin-bottom:8px">`
+      : '';
+    const iconHtml = !mediaUrl ? '<div style="width:42px;height:42px;border-radius:12px;background:rgba(251,191,36,.18);color:#fbbf24;display:flex;align-items:center;justify-content:center;flex:none"><i class="fa-solid fa-bullhorn"></i></div>' : '';
+    const btn = p.url ? `<a class="btn btn-red sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open</a>` : '';
+    return `<div class="gs-promo-slide" data-pidx="${idx}" style="display:${idx === 0 ? 'block' : 'none'}">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+        <span style="font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24">Sponsored${multi ? ` • ${idx + 1}/${active.length}` : ''}</span>
+      </div>
+      ${mediaHtml}
+      <div style="display:flex;align-items:center;gap:11px">${iconHtml}<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:14px" class="ell">${esc(p.title)}</div><div class="muted small ell">${esc(p.text || '')}</div></div>${btn}</div>
+    </div>`;
+  }).join('');
+  const dots = multi ? `<div style="display:flex;justify-content:center;gap:6px;margin-top:10px">${active.map((_, i) => `<button type="button" class="gs-pdot" data-pdot="${i}" style="width:${i === 0 ? '18px' : '6px'};height:6px;border-radius:99px;border:0;background:${i === 0 ? '#fbbf24' : 'rgba(255,255,255,.3)'};transition:.25s"></button>`).join('')}</div>` : '';
+  return `<div id="gsPromoWrap" class="panel" style="margin-top:16px;padding:12px 14px;border-color:rgba(251,191,36,.35)">${slides}${dots}</div>`;
+}
+function initPromoSlider() {
+  clearInterval(_gsPromoTimer); _gsPromoTimer = null;
+  const wrap = $('#gsPromoWrap'); if (!wrap) return;
+  const slides = $$('.gs-promo-slide', wrap); if (slides.length < 2) return;
+  const dots = $$('.gs-pdot', wrap); let cur = 0;
+  function show(n) {
+    cur = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => s.style.display = i === cur ? 'block' : 'none');
+    dots.forEach((d, i) => { d.style.width = i === cur ? '18px' : '6px'; d.style.background = i === cur ? '#fbbf24' : 'rgba(255,255,255,.3)'; });
+  }
+  dots.forEach((d, i) => d.addEventListener('click', () => show(i)));
+  _gsPromoTimer = setInterval(() => { if (!document.hidden) show(cur + 1); }, 4500);
+}
 function renderHome() {
   const boxes = GENRES.map(genreBox).join('');
   const foot = `<footer class="foot muted small"><p>${esc(S.cfg.footerNote)}</p>${S.cfg.telegramChannelUrl ? `<a class="btn btn-tg sm" href="${esc(S.cfg.telegramChannelUrl)}" target="_blank" rel="noopener"><i class="fa-brands fa-telegram"></i><span>Join our Telegram</span></a>` : ''}</footer>`;
   return `${heroBlock()}<div class="wrap">
-    ${promoBannerHtml()}<section class="cat-strip"><div class="section-head"><h2>Browse Categories</h2><button class="link" data-act="go" data-to="categories">See all <i class="fa-solid fa-arrow-right"></i></button></div>
+    ${promoBannerHtml()}${renderPromoBanner()}<section class="cat-strip"><div class="section-head"><h2>Browse Categories</h2><button class="link" data-act="go" data-to="categories">See all <i class="fa-solid fa-arrow-right"></i></button></div>
     <div class="gboxes strip no-sb">${boxes}</div></section>
     ${browseBlock()}${foot}</div>`;
 }
@@ -863,12 +904,12 @@ function renderMovie(m) {
           ${genresOf(m).slice(0, 3).map(g => `<span class="pill glass">${esc(g)}</span>`).join('')}
           <span class="pill glass cyan"><i class="fa-solid fa-eye"></i> <span data-views="${m.id}">${fmtNum(m.views)}</span></span></div>
         <h1>${esc(m.title)}</h1>
-        <div class="d-actions">
-          ${m.trailer ? `<button class="btn btn-red" data-act="trailer" data-id="${m.id}"><i class="fa-solid fa-play"></i><span>Watch Trailer</span></button>` : ''}
-          <button class="btn btn-glass" data-act="watch" data-id="${m.id}">${saved ? '<i class="fa-solid fa-check" style="color:var(--green)"></i><span>In My List</span>' : `<i class="fa-solid fa-plus"></i><span>${esc(S.cfg.heroWatchlistButton)}</span>`}</button>
-        </div>
-        <h3 class="sub">Storyline</h3><p class="synopsis">${esc(m.synopsis)}</p>
       </div>
+      <div class="d-actions">
+        ${m.trailer ? `<button class="btn btn-red" data-act="trailer" data-id="${m.id}"><i class="fa-solid fa-play"></i><span>Watch Trailer</span></button>` : ''}
+        <button class="btn btn-glass" data-act="watch" data-id="${m.id}">${saved ? '<i class="fa-solid fa-check" style="color:var(--green)"></i><span>In My List</span>' : `<i class="fa-solid fa-plus"></i><span>${esc(S.cfg.heroWatchlistButton)}</span>`}</button>
+      </div>
+      <h3 class="sub" style="clear:both">Storyline</h3><p class="synopsis" style="clear:both">${esc(m.synopsis)}</p>
       <section class="panel"><h3 class="sub">Details</h3>${info}</section>
       <button class="dl-cta" data-act="quickdl" data-id="${m.id}"><span class="dl-ico"><i class="fa-solid fa-cloud-arrow-down"></i></span>
         <span class="dl-txt"><b>Download Movie</b><small>${nf} ${nf === 1 ? 'file' : 'files'} • high-speed direct download</small></span><i class="fa-solid fa-chevron-right"></i></button>
@@ -995,7 +1036,7 @@ function render(soft) {
   if (S.route !== 'movie') document.title = S.cfg.pageTitle || document.title;
   app.innerHTML = html;
   const si = $('#searchInput'); if (si && S.route === 'search' && document.activeElement !== si) si.value = arg;
-  if (S.route === 'home') initHero();
+  if (S.route === 'home') { initHero(); initPromoSlider(); }
   if ($('#grid')) { refreshGrid(); watchSentinel(); remoteFor(); }
   setActiveNav(); updateBadges();
   if (S.route === 'search' && IS_MOBILE && !soft && !arg) { const q = $('#qInput'); q && q.focus(); }
