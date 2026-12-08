@@ -103,6 +103,7 @@ public class MainActivity extends AppCompatActivity {
 
         String cachedUrl = getSharedPreferences("gs_net", MODE_PRIVATE).getString("live_render_url", "");
         siteUrl = (cachedUrl != null && cachedUrl.startsWith("http")) ? cachedUrl : getString(R.string.website_url);
+
         webView = findViewById(R.id.webView);
         glassLoaderWrap = findViewById(R.id.glassLoaderWrap);
         FrameLayout glassLoaderOrb = findViewById(R.id.glassLoaderOrb);
@@ -193,13 +194,13 @@ public class MainActivity extends AppCompatActivity {
                 setGlassLoader(false);
                 // Detect Render suspended page and switch cleanly to dark Retry screen + auto-refresh URL from GitHub
                 view.evaluateJavascript(
-                    "(function(){var t=(document.body&&document.body.innerText||'').toLowerCase();return t.indexOf('service has been suspended')>-1?'SUSPENDED':'OK';})()",
-                    val -> {
-                        if (val != null && val.contains("SUSPENDED")) {
-                            offlineView.setVisibility(View.VISIBLE);
-                            refreshRenderUrlFromGitHub(true);
+                        "(function(){var t=(document.body&&document.body.innerText||'').toLowerCase();return t.indexOf('service has been suspended')>-1?'SUSPENDED':'OK';})()",
+                        val -> {
+                            if (val != null && val.contains("SUSPENDED")) {
+                                offlineView.setVisibility(View.VISIBLE);
+                                refreshRenderUrlFromGitHub(true);
+                            }
                         }
-                    }
                 );
             }
 
@@ -237,6 +238,45 @@ public class MainActivity extends AppCompatActivity {
         UpdateManager.ensurePrefetched(this);
         UpdateManager.whenChecked(this::showUpdateIfAvailable);
         handler.postDelayed(gateSafety, 30000);
+    }
+
+    /** Reads renderApiUrl from GitHub site_config.json so new Render accounts auto-connect without APK rebuild! */
+    private void refreshRenderUrlFromGitHub(boolean reloadIfSame) {
+        new Thread(() -> {
+            java.net.HttpURLConnection c = null;
+            try {
+                String repo = getString(R.string.github_repo).trim();
+                if (repo.isEmpty() || !repo.contains("/")) repo = "goku2203/movx_website";
+                String rawUrl = "https://raw.githubusercontent.com/" + repo + "/main/site_config.json?t=" + System.currentTimeMillis();
+                c = (java.net.HttpURLConnection) new java.net.URL(rawUrl).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setUseCaches(false);
+                if (c.getResponseCode() != 200) return;
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                try (java.io.InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                }
+                org.json.JSONObject cfg = new org.json.JSONObject(bos.toString("UTF-8"));
+                String fresh = cfg.optString("renderApiUrl", "").trim().replaceAll("/+$", "");
+                if (fresh.startsWith("http://") || fresh.startsWith("https://")) {
+                    getSharedPreferences("gs_net", MODE_PRIVATE).edit().putString("live_render_url", fresh).apply();
+                    boolean changed = !fresh.equals(siteUrl);
+                    siteUrl = fresh;
+                    if (changed || reloadIfSame) {
+                        runOnUiThread(() -> {
+                            if (offlineView != null) offlineView.setVisibility(View.GONE);
+                            if (webView != null) webView.loadUrl(siteUrl);
+                        });
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }).start();
     }
 
     @Override
