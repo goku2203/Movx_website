@@ -1,12 +1,69 @@
-name: Build GokuStark Android APK
+name: Deploy GokuStark (Website + Android APK)
 
-# Manual build ONLY — file edit/upload panna automatic-aa build aagathu.
-# GitHub -> Actions -> Build GokuStark Android APK -> "Run workflow" click panna mattum build aagum!
+# Manual deploy ONLY — file edit/upload panna automatic-aa Website or APK deploy aagaathu.
+# GitHub -> Actions -> Deploy GokuStark (Website + Android APK) -> "Run workflow" click panna mattum deploy aagum!
 on:
   workflow_dispatch:
+    inputs:
+      deploy_website:
+        description: "Deploy Website (GitHub Pages)"
+        type: boolean
+        default: true
+      build_apk:
+        description: "Build & Release Android APK"
+        type: boolean
+        default: true
+
+concurrency:
+  group: "gokustark-deploy"
+  cancel-in-progress: false
 
 jobs:
+  # ============================================================================
+  # JOB 1: MANUAL WEBSITE DEPLOY (GitHub Pages)
+  # ============================================================================
+  deploy-website:
+    if: ${{ inputs.deploy_website == true }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Website Files
+        run: |
+          mkdir -p _site
+          for f in index.html mobile.html pc.html app_settings.js site_config.json favicon.ico; do
+            if [ -f "$f" ]; then
+              cp "$f" _site/
+            fi
+          done
+          touch _site/.nojekyll
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Website Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy Website to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # ============================================================================
+  # JOB 2: MANUAL ANDROID APK BUILD & RELEASE
+  # ============================================================================
   build-apk:
+    if: ${{ inputs.build_apk == true }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
