@@ -25,5 +25,9 @@
   "donateNote": "Support GokuStark",
   "donateAmount": "",
   "directorName": "Goku Stark",
-  "announcement": ""
+  "announcement": "",
+  "renderApiUrl": "https://movx-website-581h.onrender.com",
+  "promoPrice1Day": "₹99",
+  "promoPrice2Days": "₹179",
+  "promoPrice7Days": "₹499"
 }

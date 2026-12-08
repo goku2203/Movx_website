@@ -79,7 +79,8 @@ public class NewMovieNotifier extends JobService {
     private static void checkLatest(Context ctx) {
         HttpURLConnection c = null;
         try {
-            String base = ctx.getString(R.string.website_url);
+            String cached = ctx.getSharedPreferences("gs_net", Context.MODE_PRIVATE).getString("live_render_url", "");
+            String base = (cached != null && cached.startsWith("http")) ? cached : ctx.getString(R.string.website_url);
             c = (HttpURLConnection) new URL(base + "/api/movies?limit=5").openConnection();
             c.setConnectTimeout(15000);
             c.setReadTimeout(25000);
@@ -163,7 +164,7 @@ public class NewMovieNotifier extends JobService {
                     + " \u2014 Tap to watch & download!";
 
             NotificationCompat.Builder nb = new NotificationCompat.Builder(ctx, CHANNEL_ID)
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setSmallIcon(R.mipmap.app_logo)
                     .setContentTitle(head)
                     .setContentText(details)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(details))

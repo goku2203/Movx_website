@@ -29,7 +29,7 @@ LOCAL_DELIVERY_DELETES = "delivery_deletes.json"
 
 DEFAULT_SETTINGS = {
     "auto_delete_hours": 5,         # Default: 5 hours auto-delete
-    "direct_limit_gb": 1.0,         # <= 1.0 GB direct download, > 1.0 GB via 2nd bot
+    "direct_limit_gb": 0.0,         # <= 1.0 GB direct download, > 1.0 GB via 2nd bot
     "protect_content": False,       # Toggle forward/save protection
     "show_join_btn": True,          # Show Telegram Channel button under file
     "custom_channel_url": "",       # Optional custom channel URL override
@@ -109,7 +109,7 @@ def get_public_config() -> dict:
     """Exposed in /api/config so mobile.html & pc.html auto-adapt without editing HTML."""
     return {
         "deliveryBotUsername": _bot_username or "",
-        "directLimitGb": float(_settings_cache.get("direct_limit_gb", 1.0)),
+        "directLimitGb": float(_settings_cache.get("direct_limit_gb", 0.0)),
         "autoDeleteHours": float(_settings_cache.get("auto_delete_hours", 5)),
     }
 

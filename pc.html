@@ -254,7 +254,20 @@ const IS_APP = IS_MOBILE && !!(window.GokuApp || /;\s*wv\)/i.test(navigator.user
 if (IS_APP) document.documentElement.classList.add('is-gs-app');
 
 const DEFAULT_API = 'https://movx-website-581h.onrender.com';
-const API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : DEFAULT_API;
+let API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || DEFAULT_API; } catch (e) { return DEFAULT_API; } })();
+async function resolveLiveApiFromSiteConfig() {
+  if (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) return;
+  try {
+    const r = await fetch('site_config.json', { cache: 'no-store' });
+    if (r.ok) {
+      const c = await r.json();
+      if (c && typeof c.renderApiUrl === 'string' && /^https?:\/\//i.test(c.renderApiUrl.trim())) {
+        API = c.renderApiUrl.trim().replace(/\/+$/, '');
+        try { localStorage.setItem('gs_api_url', API); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
 const NEW_TTL_MS = 2 * 24 * 60 * 60 * 1000; // 2 days (48 hours)
 
 const LANGS = ['Tamil', 'Telugu', 'Hindi', 'Malayalam', 'Kannada', 'English'];
@@ -538,17 +551,15 @@ function parseSizeGb(sizeStr) {
   return u === 'tb' ? v * 1024 : u === 'gb' ? v : u === 'mb' ? v / 1024 : v / (1024 * 1024);
 }
 function useTelegramBot(f) {
-  const botUser = String(S.cfg.deliveryBotUsername || '').trim().replace(/^@/, '');
-  if (!botUser || !f || !f.message_id) return false;
-  const limit = S.cfg.directLimitGb != null ? Number(S.cfg.directLimitGb) : 1.0;
-  if (limit <= 0) return true;
-  return parseSizeGb(f.size) > limit;
+  return !!(f && (f.message_id || S.cfg.telegramChannelUrl));
 }
 function resolveTelegramUrl(f) {
   const botUser = String(S.cfg.deliveryBotUsername || '').trim().replace(/^@/, '');
-  if (!botUser || !f || !f.message_id) return '';
-  const payload = f.chat_id ? `dl_${f.chat_id}_${f.message_id}` : `dl_${f.message_id}`;
-  return `https://t.me/${encodeURIComponent(botUser)}?start=${payload}`;
+  if (botUser && f && f.message_id) {
+    const payload = f.chat_id ? `dl_${f.chat_id}_${f.message_id}` : `dl_${f.message_id}`;
+    return `https://t.me/${encodeURIComponent(botUser)}?start=${payload}`;
+  }
+  return String(S.cfg.telegramChannelUrl || '').trim();
 }
 function resolveDownloadUrl(f) {
   if (!f) return '';
@@ -804,15 +815,28 @@ function promoBannerHtml() {
 function renderPromotion() {
   const plan = S.promoPlan || '2';
   const ptype = S.promoType || 'Post';
+  const p1 = S.cfg.promoPrice1Day || '₹99';
+  const p2 = S.cfg.promoPrice2Days || '₹179';
+  const p7 = S.cfg.promoPrice7Days || '₹499';
   const plans = [
-    { d: '1', name: '1 Day', price: '₹99', tag: '24 Hours' },
-    { d: '2', name: '2 Days', price: '₹179', tag: 'Popular' },
-    { d: '7', name: '7 Days', price: '₹499', tag: 'Best Value' }
+    { d: '1', name: '1 Day', price: p1, tag: '24 Hours' },
+    { d: '2', name: '2 Days', price: p2, tag: 'Popular' },
+    { d: '7', name: '7 Days', price: p7, tag: 'Best Value' }
   ];
   const types = ['Post', 'Image', 'Video', 'Title / Text', 'Other'];
-  return `<div class="wrap">${pageHead('Promote With Us', 'Feature your channel, image, video or brand on App, Mobile & PC')}
+  return `<div class="wrap">${pageHead('Promote With Us', 'Reach thousands of daily movie lovers on App, Mobile & PC')}
     <section class="panel form-card">
-      <div class="promo-plans">${plans.map(p => `<button type="button" class="promo-plan ${plan === p.d ? 'active' : ''}" data-act="promoplan" data-v="${p.d}"><small>${p.tag}</small><div style="font-weight:800;font-size:13.5px;margin-top:2px">${p.name}</div><b>${p.price}</b></button>`).join('')}</div>
+      <div style="padding:12px 14px;border-radius:16px;background:rgba(245,158,11,.11);border:1px solid rgba(251,191,36,.3);font-size:12.5px;line-height:1.55">
+        <b style="color:#fbbf24;font-size:13.5px">🚀 Grow Your Channel, Brand or Business!</b>
+        <p style="margin:4px 0 8px">Feature your promotion directly on the <b>GokuStark Home Screen</b> across Android App, Mobile &amp; PC.</p>
+        <div class="small" style="display:flex;flex-direction:column;gap:4px">
+          <span>✅ <b>High Visibility:</b> Top Home Screen spotlight seen by active daily users.</span>
+          <span>✅ <b>All Formats Supported:</b> Post, Banner Image, Promo Video, Title/Text &amp; Direct Links.</span>
+          <span>✅ <b>Guaranteed Duration:</b> Auto-sliding carousel for 24h, 48h, or 7 full days.</span>
+          <span>✅ <b>Simple 3-Step Booking:</b> Pick a plan ➔ Submit details ➔ Admin confirms on Telegram &amp; publishes live!</span>
+        </div>
+      </div>
+      <div class="promo-plans">${plans.map(p => `<button type="button" class="promo-plan ${plan === p.d ? 'active' : ''}" data-act="promoplan" data-v="${p.d}"><small>${p.tag}</small><div style="font-weight:800;font-size:13.5px;margin-top:2px">${p.name}</div><b>${esc(p.price)}</b></button>`).join('')}</div>
       <div class="field"><span>Promotion Format *</span>
         <div class="promo-types">${types.map(t => `<button type="button" class="promo-type ${ptype === t ? 'active' : ''}" data-act="promotype" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       </div>
@@ -832,7 +856,7 @@ async function sendPromotion() {
   const otherVal = ($('#promoOther') ? $('#promoOther').value : '').trim();
   const ptype = (S.promoType || 'Post') === 'Other' ? (otherVal || 'Other') : (S.promoType || 'Post');
   if (!title || !link) return toast('Please enter Title & Link!');
-  const planMap = { '1': '1 Day (₹99)', '2': '2 Days (₹179)', '7': '7 Days (₹499)' };
+  const planMap = { '1': `1 Day (${S.cfg.promoPrice1Day || '₹99'})`, '2': `2 Days (${S.cfg.promoPrice2Days || '₹179'})`, '7': `7 Days (${S.cfg.promoPrice7Days || '₹499'})` };
   const pLabel = planMap[S.promoPlan || '2'] || '2 Days (₹179)';
   const btn = $('#promoSend'), lbl = $('span', btn);
   btn.disabled = true; lbl.textContent = 'Sending…';
@@ -908,7 +932,7 @@ function renderMovie(m) {
       </div>
       <section class="panel"><h3 class="sub">Details</h3>${info}</section>
       <button class="dl-cta" data-act="quickdl" data-id="${m.id}"><span class="dl-ico"><i class="fa-solid fa-cloud-arrow-down"></i></span>
-        <span class="dl-txt"><b>Download Movie</b><small>${nf} ${nf === 1 ? 'file' : 'files'} • high-speed direct download</small></span><i class="fa-solid fa-chevron-right"></i></button>
+        <span class="dl-txt"><b>Download Movie</b><small>${nf} ${nf === 1 ? 'file' : 'files'} • fast Telegram Bot download</small></span><i class="fa-solid fa-chevron-right"></i></button>
       ${similar.length ? `<section class="similar"><h3 class="sub">More like this</h3><div class="hrow no-sb">${similar.map(movieCard).join('')}</div></section>` : ''}
     </div></article>`;
 }
@@ -975,7 +999,7 @@ function openDownloadSheet(id) {
   );
   const files = ordered.map(({ i }) => fileRow(m, i)).join('') || '<p class="muted">No download files yet.</p>';
   openModal(`<div class="sheet-head"><h3><i class="fa-solid fa-cloud-arrow-down green"></i> Download</h3><button class="icon-btn" data-act="closemodal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
-    <p class="sheet-title">${esc(m.title)}</p><p class="muted small" style="margin-bottom:12px">Tap a quality — the download starts in your browser.</p><div class="sheet-body">${files}</div>`);
+    <p class="sheet-title">${esc(m.title)}</p><p class="muted small" style="margin-bottom:12px">Tap any quality — opens instantly in Telegram Bot for fast download.</p><div class="sheet-body">${files}</div>`);
 }
 function openTrailer(id) {
   const m = S.byId.get(id); if (!m || !m.trailer) return;
@@ -1115,6 +1139,7 @@ async function boot() {
   $('#app').innerHTML = skeleton('');
   progress(35);
   const wake = setTimeout(() => { if (!S.loaded) $('#app').innerHTML = skeleton('Waking up the server… this can take up to a minute on free hosting.'); }, 4500);
+  await resolveLiveApiFromSiteConfig();
   await Promise.all([loadConfig(), sync({ silent: true })]);
   clearTimeout(wake); progress(100); setTimeout(() => progress(0), 400);
   if (!S.loaded && !S.movies.length) {
@@ -1154,7 +1179,7 @@ document.addEventListener('DOMContentLoaded', boot);
 <script id="gsd-script">
 (function () {
   var KEY = 'gs_donate_cfg';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website-581h.onrender.com';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-581h.onrender.com'; } catch (e) { return 'https://movx-website-581h.onrender.com'; } })();
   var cfg = null, modal = null, qrLoading = null;
   function valid(c) { return !!c && c.on !== false && typeof c.upi === 'string' && !/YOUR/i.test(c.upi) && /^[A-Za-z0-9._\-]{2,}@[A-Za-z][A-Za-z0-9.\-]{1,}$/.test(c.upi.trim()); }
   function payUrl(c) {
@@ -1267,7 +1292,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
 <script id="gsj-script">
 (function () {
   var KEY_SEEN = 'gs_join_seen', KEY_CFG = 'gs_join_cfg', KEY_JOINED = 'gs_joined_forever';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website-581h.onrender.com';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-581h.onrender.com'; } catch (e) { return 'https://movx-website-581h.onrender.com'; } })();
   var shown = false, root = null;
   function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
@@ -1358,7 +1383,7 @@ html[data-theme=light] .gsapp-x{color:#334155;background:rgba(15,23,42,.08);bord
   var GH_REPO = 'goku2203/movx_website';
   var FALLBACK_APK = 'https://github.com/' + GH_REPO + '/releases/latest/download/GokuStark.apk';
   var GH_API = 'https://api.github.com/repos/' + GH_REPO + '/releases/latest';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : 'https://movx-website-581h.onrender.com';
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-581h.onrender.com'; } catch (e) { return 'https://movx-website-581h.onrender.com'; } })();
   var resolvedUrl = FALLBACK_APK, resolvedName = 'GokuStark.apk', hasFreshId = false;
   function withCacheBust(url, token) { return url + (url.indexOf('?') > -1 ? '&' : '?') + 'v=' + encodeURIComponent(token); }
   function mount() {

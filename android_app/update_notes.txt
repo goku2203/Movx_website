@@ -1,5 +1,5 @@
-🎄 𝗖𝗵𝗿𝗶𝘀𝘁𝗺𝗮𝘀 𝗘𝗱𝗶𝘁𝗶𝗼𝗻: Animated snow intro, fairy lights & festive UI
-⚙️ 𝗦𝗲𝘁𝘁𝗶𝗻𝗴𝘀 & 𝗟𝗶𝗴𝗵𝘁 𝗠𝗼𝗱𝗲 𝗙𝗶𝘅: Crisp Promote button & cleaner menu
-📤 𝗡𝗮𝘁𝗶𝘃𝗲 𝗦𝗵𝗮𝗿𝗲 𝗔𝗽𝗽: Share via WhatsApp, Telegram & all installed apps
-📖 𝗦𝘁𝗼𝗿𝘆𝗹𝗶𝗻𝗲 𝗟𝗮𝘆𝗼𝘂𝘁 𝗙𝗶𝘅: Full-width movie description on Mobile & App
-📢 𝗣𝗿𝗼𝗺𝗼𝘁𝗶𝗼𝗻𝘀 & 𝗙𝗶𝘅𝗲𝘀: Auto-expiring promos, Join-once popup & DB fix
+⚡ 𝗔𝗹𝗹-𝗧𝗲𝗹𝗲𝗴𝗿𝗮𝗺 𝗗𝗼𝘄𝗻𝗹𝗼𝗮𝗱𝘀: Fast Telegram Bot links for all sizes
+🔗 𝗦𝗺𝗮𝗿𝘁 𝗦𝗲𝗿𝘃𝗲𝗿 𝗦𝘆𝗻𝗰: Auto-connects to latest Render server URL
+📢 𝟮-𝗦𝘁𝗲𝗽 𝗣𝗿𝗼𝗺𝗼𝘁𝗲 & 𝗣𝗮𝘆: Plan + UPI payment + screenshot proof
+🎄 𝗖𝗵𝗿𝗶𝘀𝘁𝗺𝗮𝘀 𝗔𝘂𝘁𝗼-𝗦𝘄𝗶𝘁𝗰𝗵: Farewell notice & classic look on Jan 5
+🎨 𝗔𝗽𝗽 𝗟𝗼𝗴𝗼 & 𝗙𝗶𝘅𝗲𝘀: New app_logo resource & stability boost

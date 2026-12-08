@@ -106,20 +106,25 @@ public class SplashActivity extends AppCompatActivity {
         TextView titleView = findViewById(R.id.splashTitle);
         View accentBar = findViewById(R.id.splashBar);
         TextView tagView = findViewById(R.id.splashTag);
-        tagView.setText("\uD83C\uDF84 MERRY CHRISTMAS \u2022 4K & HD");
-        if (splashRoot instanceof FrameLayout) {
+        java.util.Calendar xmasEnd = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"));
+        xmasEnd.set(2027, java.util.Calendar.JANUARY, 5, 0, 0, 0);
+        boolean isXmas = System.currentTimeMillis() < xmasEnd.getTimeInMillis();
+
+        if (isXmas && splashRoot instanceof FrameLayout) {
             ((FrameLayout) splashRoot).addView(new XmasSnowView(this), new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         }
 
-        // Style ambient crimson radial aura
+        // Style ambient radial aura (Christmas green accent before Jan 5, 2027 -> classic crimson after)
         GradientDrawable auraBg = new GradientDrawable();
         auraBg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         auraBg.setGradientRadius(170 * d);
-        auraBg.setColors(new int[]{0x88E50914, 0x4410B981, 0x0007090E});
+        auraBg.setColors(isXmas
+                ? new int[]{0x88E50914, 0x4410B981, 0x0007090E}
+                : new int[]{0x88E50914, 0x44FF6A3D, 0x0007090E});
         aura.setBackground(auraBg);
 
-        // Style expanding pulse rings (rounded square matching the logo shape)
+        // Style expanding pulse rings
         GradientDrawable ringBg1 = new GradientDrawable();
         ringBg1.setColor(Color.TRANSPARENT);
         ringBg1.setCornerRadius(44 * d);
@@ -129,7 +134,7 @@ public class SplashActivity extends AppCompatActivity {
         GradientDrawable ringBg2 = new GradientDrawable();
         ringBg2.setColor(Color.TRANSPARENT);
         ringBg2.setCornerRadius(44 * d);
-        ringBg2.setStroke((int) (1.8f * d), 0xCC10B981);
+        ringBg2.setStroke((int) (1.8f * d), isXmas ? 0xCC10B981 : 0xCCFF6A3D);
         ring2.setBackground(ringBg2);
 
         // Style logo glass-rim card and clip PNG to smooth rounded corners
@@ -169,8 +174,13 @@ public class SplashActivity extends AppCompatActivity {
 
         // Loads custom PNG from: android_app/app/src/main/assets/intro.png
         loadIntroImage(logoView);
-        titleView.setText("\uD83C\uDF85 " + getString(R.string.app_name) + " \u2744\uFE0F");
-        tagView.setText("MERRY CHRISTMAS EDITION \u2022 4K & HD");
+        if (isXmas) {
+            titleView.setText("\uD83C\uDF85 " + getString(R.string.app_name) + " \u2744\uFE0F");
+            tagView.setText("MERRY CHRISTMAS EDITION \u2022 4K & HD");
+        } else {
+            titleView.setText(getString(R.string.app_name));
+            tagView.setText("4K & HD MOVIES");
+        }
 
 
         // Start background tasks (unchanged)
@@ -211,7 +221,7 @@ public class SplashActivity extends AppCompatActivity {
                     .diskCacheStrategy(DiskCacheStrategy.NONE)
                     .into(target);
         } else {
-            target.setImageResource(R.mipmap.ic_launcher);
+            target.setImageResource(R.mipmap.app_logo);
         }
     }
 

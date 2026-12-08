@@ -1553,8 +1553,11 @@ async def handle_user_request(request):
         with open(LOCAL_REQUESTS_FILE, "w", encoding="utf-8") as f:
             json.dump(existing[:100], f, indent=2, ensure_ascii=False)
 
+    screenshot_b64 = str(data.get("screenshot") or "").strip()
+    ad_img_b64 = str(data.get("ad_image") or "").strip()
+
     if ALERT_CHAT_ID:
-        badge = "📢 <b>New Promotion Inquiry</b>" if req_type == "promotion" else ("🛠 <b>Problem Report</b>" if req_type == "problem" else "🎬 <b>New Movie Request</b>")
+        badge = "📢 <b>New Promotion Booking (Payment Proof Attached)</b>" if (req_type == "promotion" and screenshot_b64) else ("📢 <b>New Promotion Inquiry</b>" if req_type == "promotion" else ("🛠 <b>Problem Report</b>" if req_type == "problem" else "🎬 <b>New Movie Request</b>"))
         msg_text = (
             f"{badge}\n\n"
             f"📌 <b>Title:</b> {html.escape(title)}\n"
@@ -1562,7 +1565,20 @@ async def handle_user_request(request):
             + (f"👤 <b>From:</b> {html.escape(contact)}\n" if contact else "")
         )
         try:
-            await bot.send_message(ALERT_CHAT_ID, msg_text, parse_mode=enums.ParseMode.HTML)
+            sent_photo = False
+            if screenshot_b64.startswith("data:image/") and "," in screenshot_b64:
+                raw_img = base64.b64decode(screenshot_b64.split(",", 1)[1])
+                bio = io.BytesIO(raw_img)
+                bio.name = "payment_proof.jpg"
+                await bot.send_photo(ALERT_CHAT_ID, bio, caption=msg_text[:1020], parse_mode=enums.ParseMode.HTML)
+                sent_photo = True
+            if ad_img_b64.startswith("data:image/") and "," in ad_img_b64:
+                raw_ad = base64.b64decode(ad_img_b64.split(",", 1)[1])
+                bio2 = io.BytesIO(raw_ad)
+                bio2.name = "promo_banner.jpg"
+                await bot.send_photo(ALERT_CHAT_ID, bio2, caption=f"🖼️ <b>Ad Banner Image</b> — {html.escape(title)}", parse_mode=enums.ParseMode.HTML)
+            if not sent_photo:
+                await bot.send_message(ALERT_CHAT_ID, msg_text, parse_mode=enums.ParseMode.HTML)
         except Exception as e:
             print(f"[REQUEST Alert Error] {e}")
 

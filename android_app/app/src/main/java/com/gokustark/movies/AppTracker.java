@@ -40,7 +40,8 @@ public class AppTracker {
                 body.put("appVersion", appVersion(app));
                 body.put("lang", Locale.getDefault().toLanguageTag());
 
-                String base = app.getString(R.string.website_url);
+                String cached = app.getSharedPreferences("gs_net", Context.MODE_PRIVATE).getString("live_render_url", "");
+                String base = (cached != null && cached.startsWith("http")) ? cached : app.getString(R.string.website_url);
                 HttpURLConnection c = (HttpURLConnection) new URL(base + "/api/app-install").openConnection();
                 c.setRequestMethod("POST");
                 c.setConnectTimeout(20000);

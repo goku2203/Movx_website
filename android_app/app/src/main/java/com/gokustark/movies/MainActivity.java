@@ -101,7 +101,8 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        siteUrl = getString(R.string.website_url);
+        String cachedUrl = getSharedPreferences("gs_net", MODE_PRIVATE).getString("live_render_url", "");
+        siteUrl = (cachedUrl != null && cachedUrl.startsWith("http")) ? cachedUrl : getString(R.string.website_url);
         webView = findViewById(R.id.webView);
         glassLoaderWrap = findViewById(R.id.glassLoaderWrap);
         FrameLayout glassLoaderOrb = findViewById(R.id.glassLoaderOrb);
@@ -190,6 +191,16 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 setGlassLoader(false);
+                // Detect Render suspended page and switch cleanly to dark Retry screen + auto-refresh URL from GitHub
+                view.evaluateJavascript(
+                    "(function(){var t=(document.body&&document.body.innerText||'').toLowerCase();return t.indexOf('service has been suspended')>-1?'SUSPENDED':'OK';})()",
+                    val -> {
+                        if (val != null && val.contains("SUSPENDED")) {
+                            offlineView.setVisibility(View.VISIBLE);
+                            refreshRenderUrlFromGitHub(true);
+                        }
+                    }
+                );
             }
 
             @Override
@@ -207,6 +218,7 @@ public class MainActivity extends AppCompatActivity {
         retryBtn.setOnClickListener(v -> {
             offlineView.setVisibility(View.GONE);
             setGlassLoader(true);
+            refreshRenderUrlFromGitHub(true);
             webView.loadUrl(siteUrl);
         });
 
@@ -216,6 +228,7 @@ public class MainActivity extends AppCompatActivity {
         String startUrl = deepMovieId > 0 ? (siteUrl + "/#/movie/" + deepMovieId) : siteUrl;
         setGlassLoader(true);
         webView.loadUrl(startUrl);
+        refreshRenderUrlFromGitHub(false);
 
         requestNotificationPermissionIfNeeded();
         NewMovieNotifier.schedule(this);
