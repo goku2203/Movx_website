@@ -88,7 +88,7 @@ select:focus{border-color:var(--accent)}
 .gboxes.strip .gbox{flex:none;width:var(--gw);height:var(--gh)}
 .gboxes.full .gbox{aspect-ratio:16/10}
 .grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--gap)}
-.card{cursor:pointer;border-radius:var(--r);overflow:hidden;background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--glass-hi),var(--shadow);transition:transform .25s,box-shadow .25s,border-color .25s;animation:up .4s cubic-bezier(.22,1,.36,1) both}
+.card{cursor:pointer;border-radius:var(--r);overflow:hidden;contain:layout style paint;background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--glass-hi),var(--shadow);transition:transform .25s,box-shadow .25s,border-color .25s;animation:up .4s cubic-bezier(.22,1,.36,1) both}
 .card:hover{transform:translateY(-4px);border-color:rgba(255,90,70,.6)}
 @keyframes up{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
 .poster{position:relative;aspect-ratio:2/3;background:var(--card2);overflow:hidden}
@@ -253,7 +253,7 @@ const IS_MOBILE = PLATFORM === 'mobile';
 const IS_APP = IS_MOBILE && !!(window.GokuApp || /;\s*wv\)/i.test(navigator.userAgent));
 if (IS_APP) document.documentElement.classList.add('is-gs-app');
 
-const DEFAULT_API = 'https://movx-website-581h.onrender.com';
+const DEFAULT_API = 'https://movx-website-7fu2.onrender.com';
 let API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || DEFAULT_API; } catch (e) { return DEFAULT_API; } })();
 async function resolveLiveApiFromSiteConfig() {
   if (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) return;
@@ -493,6 +493,7 @@ async function sync({ manual = false, silent = false } = {}) {
     rebuild(map);
     const sig = live.length + ':' + (live[0] ? live[0].id : 0) + ':' + live.reduce((a, m) => a + (m.downloadCount || 0), 0);
     const changed = sig !== S.sig; S.sig = sig; S.loaded = true; S.lastSync = Date.now(); pruneSavedLists(); updateBadges();
+    if (live.length) { try { localStorage.setItem('gs_pc_movies_v1', JSON.stringify(live.slice(0, 100))); } catch (e) {} }
     if (manual) toast(`Synced ${live.length} movies${fresh.length ? ` (+${fresh.length} new)` : ''}`);
     if (changed && S.ready) { if (window.scrollY < 200) softRefresh(); else S.pending = true; }
     return true;
@@ -684,7 +685,7 @@ function heroSlide(m, i) {
   const rt = runtimeOf(m);
   const meta = [genresOf(m).slice(0, 2).join(' • '), rt, langShort(m)].filter(Boolean).join('  •  ');
   return `<article class="hero-slide">
-    <img class="hero-bg" src="${esc(m.backdrop)}" data-t="${esc(m.title)}" data-w="1600" data-h="900" alt="" ${i === 0 ? '' : 'loading="lazy"'}>
+    <img class="hero-bg" src="${esc(m.backdrop)}" data-t="${esc(m.title)}" data-w="1600" data-h="900" alt="" ${i === 0 ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>
     <div class="hero-shade"></div>
     <div class="hero-content">
       <div class="badges"><span class="pill red"><i class="fa-solid fa-fire"></i> #${i + 1} Trending</span>
@@ -762,7 +763,7 @@ function renderPromoBanner() {
   if (!active.length) return '';
   const multi = active.length > 1;
   const slides = active.map((p, idx) => {
-    const mediaUrl = String(p.image || '').trim();
+    const mediaUrl = String(p.image || p.media || '').trim();
     const isVid = /\.(mp4|webm|m4v)(\?|$)/i.test(mediaUrl);
     const mediaHtml = isVid
       ? `<video src="${esc(mediaUrl)}" muted autoplay loop playsinline style="width:100%;max-height:160px;object-fit:cover;border-radius:12px;margin-bottom:8px;background:#000"></video>`
@@ -776,7 +777,7 @@ function renderPromoBanner() {
         <span style="font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24">Sponsored${multi ? ` • ${idx + 1}/${active.length}` : ''}</span>
       </div>
       ${mediaHtml}
-      <div style="display:flex;align-items:center;gap:11px">${iconHtml}<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:14px" class="ell">${esc(p.title)}</div><div class="muted small ell">${esc(p.text || '')}</div></div>${btn}</div>
+      <div style="display:flex;align-items:center;gap:11px">${iconHtml}<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:14px" class="ell">${esc(p.title)}</div><div class="muted small ell">${esc(p.text || p.desc || '')}</div></div>${btn}</div>
     </div>`;
   }).join('');
   const dots = multi ? `<div style="display:flex;justify-content:center;gap:6px;margin-top:10px">${active.map((_, i) => `<button type="button" class="gs-pdot" data-pdot="${i}" style="width:${i === 0 ? '18px' : '6px'};height:6px;border-radius:99px;border:0;background:${i === 0 ? '#fbbf24' : 'rgba(255,255,255,.3)'};transition:.25s"></button>`).join('')}</div>` : '';
@@ -799,7 +800,7 @@ function renderHome() {
   const boxes = GENRES.map(genreBox).join('');
   const foot = `<footer class="foot muted small"><p>${esc(S.cfg.footerNote)}</p>${S.cfg.telegramChannelUrl ? `<a class="btn btn-tg sm" href="${esc(S.cfg.telegramChannelUrl)}" target="_blank" rel="noopener"><i class="fa-brands fa-telegram"></i><span>Join our Telegram</span></a>` : ''}</footer>`;
   return `${heroBlock()}<div class="wrap">
-    ${promoBannerHtml()}${renderPromoBanner()}<section class="cat-strip"><div class="section-head"><h2>Browse Categories</h2><button class="link" data-act="go" data-to="categories">See all <i class="fa-solid fa-arrow-right"></i></button></div>
+    ${renderPromoBanner()}<section class="cat-strip"><div class="section-head"><h2>Browse Categories</h2><button class="link" data-act="go" data-to="categories">See all <i class="fa-solid fa-arrow-right"></i></button></div>
     <div class="gboxes strip no-sb">${boxes}</div></section>
     ${browseBlock()}${foot}</div>`;
 }
@@ -1136,7 +1137,14 @@ window.addEventListener('scroll', () => {
 
 async function boot() {
   applyTheme(); applyConfig({}); updateBadges();
-  $('#app').innerHTML = skeleton('');
+  try {
+    const cached = JSON.parse(localStorage.getItem('gs_pc_movies_v1') || 'null');
+    if (Array.isArray(cached) && cached.length) {
+      rebuild(new Map(cached.map(m => [m.id, m])));
+      S.loaded = true; S.ready = true; S.lastHash = location.hash; render();
+    }
+  } catch (e) {}
+  if (!S.ready) $('#app').innerHTML = skeleton('');
   progress(35);
   const wake = setTimeout(() => { if (!S.loaded) $('#app').innerHTML = skeleton('Waking up the server… this can take up to a minute on free hosting.'); }, 4500);
   await resolveLiveApiFromSiteConfig();
@@ -1179,7 +1187,7 @@ document.addEventListener('DOMContentLoaded', boot);
 <script id="gsd-script">
 (function () {
   var KEY = 'gs_donate_cfg';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-581h.onrender.com'; } catch (e) { return 'https://movx-website-581h.onrender.com'; } })();
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-7fu2.onrender.com'; } catch (e) { return 'https://movx-website-7fu2.onrender.com'; } })();
   var cfg = null, modal = null, qrLoading = null;
   function valid(c) { return !!c && c.on !== false && typeof c.upi === 'string' && !/YOUR/i.test(c.upi) && /^[A-Za-z0-9._\-]{2,}@[A-Za-z][A-Za-z0-9.\-]{1,}$/.test(c.upi.trim()); }
   function payUrl(c) {
@@ -1292,7 +1300,7 @@ html[data-theme=light] .gsj-x{background:rgba(15,23,42,.08);border-color:rgba(15
 <script id="gsj-script">
 (function () {
   var KEY_SEEN = 'gs_join_seen', KEY_CFG = 'gs_join_cfg', KEY_JOINED = 'gs_joined_forever';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-581h.onrender.com'; } catch (e) { return 'https://movx-website-581h.onrender.com'; } })();
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-7fu2.onrender.com'; } catch (e) { return 'https://movx-website-7fu2.onrender.com'; } })();
   var shown = false, root = null;
   function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
@@ -1383,7 +1391,7 @@ html[data-theme=light] .gsapp-x{color:#334155;background:rgba(15,23,42,.08);bord
   var GH_REPO = 'goku2203/movx_website';
   var FALLBACK_APK = 'https://github.com/' + GH_REPO + '/releases/latest/download/GokuStark.apk';
   var GH_API = 'https://api.github.com/repos/' + GH_REPO + '/releases/latest';
-  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-581h.onrender.com'; } catch (e) { return 'https://movx-website-581h.onrender.com'; } })();
+  var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname)) ? location.origin : (function () { try { return localStorage.getItem('gs_api_url') || 'https://movx-website-7fu2.onrender.com'; } catch (e) { return 'https://movx-website-7fu2.onrender.com'; } })();
   var resolvedUrl = FALLBACK_APK, resolvedName = 'GokuStark.apk', hasFreshId = false;
   function withCacheBust(url, token) { return url + (url.indexOf('?') > -1 ? '&' : '?') + 'v=' + encodeURIComponent(token); }
   function mount() {

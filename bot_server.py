@@ -1980,7 +1980,7 @@ async def start_services():
             print(f"[WARNING] SESSION_STRING invalid/expired ({e}). Running website & bot without /index client.")
             user_client = None
 
-    web_app = web.Application()
+    web_app = web.Application(client_max_size=10 * 1024 * 1024)
     web_app.router.add_route("OPTIONS", "/{tail:.*}", handle_options)
     web_app.router.add_get("/", handle_home)
     web_app.router.add_get("/index.html", handle_home)

@@ -17,6 +17,7 @@ import android.os.Looper;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -46,6 +47,9 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout offlineView;
     private String siteUrl;
     private long lastBackPress = 0;
+
+    private static final int FILE_CHOOSER_REQ = 2001;
+    private ValueCallback<Uri[]> filePathCallback;
 
     private volatile boolean joinGate = false;
     private UpdateDialog updateDialog;
@@ -149,6 +153,31 @@ public class MainActivity extends AppCompatActivity {
                 if (newProgress >= 75) {
                     setGlassLoader(false);
                 }
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                filePathCallback = callback;
+                try {
+                    Intent intent = params.createIntent();
+                    startActivityForResult(Intent.createChooser(intent, "Choose Image"), FILE_CHOOSER_REQ);
+                } catch (Exception e) {
+                    try {
+                        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+                        fallback.addCategory(Intent.CATEGORY_OPENABLE);
+                        fallback.setType("image/*");
+                        startActivityForResult(Intent.createChooser(fallback, "Choose Image"), FILE_CHOOSER_REQ);
+                    } catch (Exception ex) {
+                        filePathCallback = null;
+                        Toast.makeText(MainActivity.this, "Unable to open file picker", Toast.LENGTH_SHORT).show();
+                        return false;
+                    }
+                }
+                return true;
             }
         });
 
@@ -277,6 +306,22 @@ public class MainActivity extends AppCompatActivity {
                 if (c != null) c.disconnect();
             }
         }).start();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == FILE_CHOOSER_REQ) {
+            if (filePathCallback != null) {
+                Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                if (results == null && resultCode == RESULT_OK && data != null && data.getData() != null) {
+                    results = new Uri[]{data.getData()};
+                }
+                filePathCallback.onReceiveValue(results);
+                filePathCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override

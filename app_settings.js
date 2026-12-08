@@ -3,7 +3,7 @@
   var IS_APP = !!(window.GokuApp || /;\s*wv\)/i.test(navigator.userAgent));
   if (!IS_APP) return;
 
-  var DEFAULT_API = 'https://movx-website-581h.onrender.com';
+  var DEFAULT_API = 'https://movx-website-7fu2.onrender.com';
   var API = (/onrender\.com$|^localhost$|^127\./.test(location.hostname))
     ? location.origin
     : (function () { try { return localStorage.getItem('gs_api_url') || DEFAULT_API; } catch (e) { return DEFAULT_API; } })();
@@ -125,7 +125,22 @@
     '.gs-err{font-size:11.5px;color:#fca5a5;font-weight:700;margin-bottom:8px;text-align:center;display:none}' +
     '@keyframes gsShrink{from{width:100%}to{width:0%}}' +
     '@keyframes gsPop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}' +
-    '.gs-shrink-bar{height:8px;border-radius:99px;background:linear-gradient(90deg,#10b981,#fbbf24,#ef4444);animation:gsShrink 3s linear forwards}';
+    '.gs-shrink-bar{height:8px;border-radius:99px;background:linear-gradient(90deg,#10b981,#fbbf24,#ef4444);animation:gsShrink 3s linear forwards}' +
+    'html[data-theme=light] .gs-plan.on,html[data-theme=light] .gs-fmt.on{background:linear-gradient(135deg,#e50914,#ff6a3d)!important;color:#ffffff!important;border-color:rgba(229,9,20,.4)!important}' +
+    'html[data-theme=light] .gs-plan.on small{color:#fff!important;opacity:.95}' +
+    'html[data-theme=light] .gs-step{background:rgba(15,23,42,.06);border-color:rgba(15,23,42,.12);color:#475569;opacity:1}' +
+    'html[data-theme=light] .gs-step.on{background:linear-gradient(135deg,#e50914,#ff6a3d);border-color:rgba(229,9,20,.35);color:#fff}' +
+    'html[data-theme=light] .gs-step.done{background:rgba(16,185,129,.16);border-color:rgba(5,150,105,.35);color:#047857}' +
+    'html[data-theme=light] .gs-promo-info b{color:#c2410c!important}' +
+    'html[data-theme=light] .gs-sum-box{background:rgba(15,23,42,.04);border-color:rgba(234,88,12,.35)}' +
+    'html[data-theme=light] .gs-sum-box span{color:#b45309!important}' +
+    'html[data-theme=light] #gsSumPrice,html[data-theme=light] #gsPayDone,html[data-theme=light] #gsProofName{color:#047857!important}' +
+    'html[data-theme=light] .gs-proof-box{background:rgba(14,165,233,.08);border-color:rgba(2,132,199,.3)}' +
+    'html[data-theme=light] .gs-proof-box label{color:#0369a1!important}' +
+    'html[data-theme=light] #gsPImgWrap label{color:#b45309!important}' +
+    'html[data-theme=light] #gsProofPrev{background:rgba(15,23,42,.08)!important}' +
+    'html[data-theme=light] .gs-err{color:#dc2626}' +
+    'html[data-theme=light] #gsStepOk div[style*="#fbbf24"]{color:#c2410c!important}';
   document.head.appendChild(css);
 
   // Christmas Farewell Popup (Jan 1-4, 2027 — before auto-removal on Jan 5, 2027)
@@ -183,8 +198,13 @@
       resize();
       window.addEventListener('resize', resize);
       (function draw() {
+        if (document.hidden || document.documentElement.classList.contains('gs-no-snow')) {
+          ctx.clearRect(0, 0, W, H);
+          setTimeout(function () { requestAnimationFrame(draw); }, 500);
+          return;
+        }
         ctx.clearRect(0, 0, W, H);
-        if (!document.documentElement.classList.contains('gs-no-snow')) {
+        if (true) {
           ctx.fillStyle = 'rgba(255,255,255,0.78)';
           for (var i = 0; i < flakes.length; i++) {
             var f = flakes[i];
