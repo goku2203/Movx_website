@@ -1,4 +1,23 @@
-<!-- ... existing code ... -->
+name: Deploy GokuStark (Website + Android APK)
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_website:
+        description: "Deploy Website to GitHub Pages"
+        required: false
+        type: boolean
+        default: true
+      build_apk:
+        description: "Build & Release Android APK"
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
   # ============================================================================
   # JOB 1A: PREPARE & UPLOAD WEBSITE ARTIFACT
@@ -39,6 +58,8 @@ jobs:
     needs: build-website
     runs-on: ubuntu-latest
     permissions:
+      contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -71,4 +92,93 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "17"
-<!-- ... existing code ... -->
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x android_app/gradlew
+
+      - name: Build Release APK
+        working-directory: android_app
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} -PversionName=1.${{ github.run_number }}
+
+      - name: Prepare GokuStark.apk & update.json
+        id: pkg
+        run: |
+          APK_SRC=$(find android_app/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_SRC" ]; then
+            echo "ERROR: Release APK not found!"
+            exit 1
+          fi
+          cp "$APK_SRC" GokuStark.apk
+
+          # Read exact versionCode & versionName from built APK (fallback to run_number)
+          AAPT2=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)
+          V_CODE=""
+          V_NAME=""
+          if [ -n "$AAPT2" ]; then
+            BADGE=$("$AAPT2" dump badging GokuStark.apk | head -n 1)
+            V_CODE=$(echo "$BADGE" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+            V_NAME=$(echo "$BADGE" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          fi
+          V_CODE=${V_CODE:-${{ github.run_number }}}
+          V_NAME=${V_NAME:-1.${{ github.run_number }}}
+          APK_SIZE=$(stat -c%s GokuStark.apk)
+
+          echo "version_code=$V_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$V_NAME" >> "$GITHUB_OUTPUT"
+
+          python3 - "$V_CODE" "$V_NAME" "$APK_SIZE" "${{ github.repository }}" <<'PYEOF'
+          import json, os, sys
+          v_code, v_name, apk_size, repo = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4]
+          notes = ""
+          if os.path.exists("android_app/update_notes.txt"):
+              with open("android_app/update_notes.txt", "r", encoding="utf-8") as f:
+                  notes = f.read().strip()
+          data = {
+              "versionCode": v_code,
+              "versionName": v_name,
+              "apkUrl": f"https://github.com/{repo}/releases/latest/download/GokuStark.apk",
+              "size": apk_size,
+              "notes": notes
+          }
+          with open("update.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+          PYEOF
+
+          cat update.json
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GokuStark-APK
+          path: GokuStark.apk
+
+      - name: Upload update.json Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-json
+          path: update.json
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.pkg.outputs.version_name }}"
+          NOTES_FILE="android_app/update_notes.txt"
+          if [ ! -f "$NOTES_FILE" ]; then
+            echo "GokuStark v${{ steps.pkg.outputs.version_name }}" > release_notes.txt
+            NOTES_FILE="release_notes.txt"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" GokuStark.apk update.json --clobber
+            gh release edit "$TAG" --notes-file "$NOTES_FILE" --latest
+          else
+            gh release create "$TAG" GokuStark.apk update.json \
+              --title "GokuStark v${{ steps.pkg.outputs.version_name }}" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          fi
