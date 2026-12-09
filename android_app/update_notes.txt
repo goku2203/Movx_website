@@ -1,5 +1,3 @@
-⚡ 𝗔𝗹𝗹-𝗧𝗲𝗹𝗲𝗴𝗿𝗮𝗺 𝗗𝗼𝘄𝗻𝗹𝗼𝗮𝗱𝘀: Fast Telegram Bot links for all sizes
-🔗 𝗦𝗺𝗮𝗿𝘁 𝗦𝗲𝗿𝘃𝗲𝗿 𝗦𝘆𝗻𝗰: Auto-connects to latest Render server URL
-📢 𝟮-𝗦𝘁𝗲𝗽 𝗣𝗿𝗼𝗺𝗼𝘁𝗲 & 𝗣𝗮𝘆: Plan + UPI payment + screenshot proof
-🎄 𝗖𝗵𝗿𝗶𝘀𝘁𝗺𝗮𝘀 𝗔𝘂𝘁𝗼-𝗦𝘄𝗶𝘁𝗰𝗵: Farewell notice & classic look on Jan 5
-🎨 𝗔𝗽𝗽 𝗟𝗼𝗴𝗼 & 𝗙𝗶𝘅𝗲𝘀: New app_logo resource & stability boost
+🎬 𝗡𝗲𝘄 𝗠𝗼𝘃𝗶𝗲 𝗔𝗹𝗲𝗿𝘁: Sleek frosted glass bottom notification box
+📎 𝗔𝗽𝗽 & 𝗟𝗶𝗴𝗵𝘁 𝗠𝗼𝗱𝗲 𝗙𝗶𝘅: Working image upload + crisp Light Mode UI
+⚡ 𝗦𝗽𝗲𝗲𝗱 & 𝗕𝗼𝗼𝗸𝗶𝗻𝗴 𝗨𝗽𝗴𝗿𝗮𝗱𝗲: Faster loading & clean Telegram alerts
