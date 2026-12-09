@@ -108,48 +108,67 @@ jobs:
       - name: Prepare GokuStark.apk & update.json
         id: pkg
         run: |
-          APK_SRC=$(find android_app/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          if [ -z "$APK_SRC" ]; then
-            echo "ERROR: Release APK not found!"
-            exit 1
-          fi
-          cp "$APK_SRC" GokuStark.apk
+          python3 - "${{ github.run_number }}" "${{ github.repository }}" <<'PYEOF'
+          import glob, json, os, re, shutil, subprocess, sys
 
-          # Read exact versionCode & versionName from built APK (fallback to run_number)
-          AAPT2=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)
-          V_CODE=""
-          V_NAME=""
-          if [ -n "$AAPT2" ]; then
-            BADGE=$("$AAPT2" dump badging GokuStark.apk | head -n 1)
-            V_CODE=$(echo "$BADGE" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-            V_NAME=$(echo "$BADGE" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
-          fi
-          V_CODE=${V_CODE:-${{ github.run_number }}}
-          V_NAME=${V_NAME:-1.${{ github.run_number }}}
-          APK_SIZE=$(stat -c%s GokuStark.apk)
+          run_num = sys.argv[1]
+          repo = sys.argv[2]
+          gh_out = os.environ.get("GITHUB_OUTPUT", "")
 
-          echo "version_code=$V_CODE" >> "$GITHUB_OUTPUT"
-          echo "version_name=$V_NAME" >> "$GITHUB_OUTPUT"
+          apks = sorted(glob.glob("android_app/app/build/outputs/apk/release/*.apk"))
+          if not apks:
+              print("ERROR: Release APK not found!")
+              sys.exit(1)
 
-          python3 - "$V_CODE" "$V_NAME" "$APK_SIZE" "${{ github.repository }}" <<'PYEOF'
-          import json, os, sys
-          v_code, v_name, apk_size, repo = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4]
+          shutil.copy2(apks[0], "GokuStark.apk")
+          apk_size = os.path.getsize("GokuStark.apk")
+
+          v_code = int(run_num)
+          v_name = f"1.{run_num}"
+
+          # Safely read versionCode & versionName from APK without bash pipefail issues
+          android_home = os.environ.get("ANDROID_HOME") or "/usr/local/lib/android/sdk"
+          aapt2_bins = sorted(glob.glob(os.path.join(android_home, "build-tools", "*", "aapt2")))
+          if aapt2_bins:
+              try:
+                  res = subprocess.run(
+                      [aapt2_bins[-1], "dump", "badging", "GokuStark.apk"],
+                      capture_output=True,
+                      text=True,
+                      check=False,
+                  )
+                  m_code = re.search(r"versionCode='(\d+)'", res.stdout)
+                  m_name = re.search(r"versionName='([^']+)'", res.stdout)
+                  if m_code:
+                      v_code = int(m_code.group(1))
+                  if m_name:
+                      v_name = m_name.group(1)
+              except Exception as e:
+                  print(f"aapt2 info warning: {e}")
+
           notes = ""
           if os.path.exists("android_app/update_notes.txt"):
               with open("android_app/update_notes.txt", "r", encoding="utf-8") as f:
                   notes = f.read().strip()
+
           data = {
               "versionCode": v_code,
               "versionName": v_name,
               "apkUrl": f"https://github.com/{repo}/releases/latest/download/GokuStark.apk",
               "size": apk_size,
-              "notes": notes
+              "notes": notes,
           }
           with open("update.json", "w", encoding="utf-8") as f:
               json.dump(data, f, indent=2, ensure_ascii=False)
-          PYEOF
 
-          cat update.json
+          print("Prepared update.json:")
+          print(json.dumps(data, indent=2, ensure_ascii=False))
+
+          if gh_out:
+              with open(gh_out, "a", encoding="utf-8") as out:
+                  out.write(f"version_code={v_code}\n")
+                  out.write(f"version_name={v_name}\n")
+          PYEOF
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
