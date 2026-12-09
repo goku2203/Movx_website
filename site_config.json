@@ -29,5 +29,9 @@
   "renderApiUrl": "https://movx-website-7fu2.onrender.com",
   "promoPrice1Day": "₹29",
   "promoPrice2Days": "₹99",
-  "promoPrice7Days": "₹299"
+  "promoPrice7Days": "₹299",
+  "promoPrice3Days": "₹99",
+  "promoOldPrice1Day": "₹49",
+  "promoOldPrice3Days": "₹129",
+  "promoOldPrice7Days": "₹349"
 }

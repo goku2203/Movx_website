@@ -1557,13 +1557,88 @@ async def handle_user_request(request):
     ad_img_b64 = str(data.get("ad_image") or "").strip()
 
     if ALERT_CHAT_ID:
-        badge = "📢 <b>New Promotion Booking (Payment Proof Attached)</b>" if (req_type == "promotion" and screenshot_b64) else ("📢 <b>New Promotion Inquiry</b>" if req_type == "promotion" else ("🛠 <b>Problem Report</b>" if req_type == "problem" else "🎬 <b>New Movie Request</b>"))
-        msg_text = (
-            f"{badge}\n\n"
-            f"📌 <b>Title:</b> {html.escape(title)}\n"
-            + (f"📝 <b>Details:</b> {html.escape(details)}\n" if details else "")
-            + (f"👤 <b>From:</b> {html.escape(contact)}\n" if contact else "")
-        )
+        if req_type == "promotion":
+            # Auto-remove Christmas Offer label & old price on Jan 5, 2027 00:00 IST (1799087400 UTC)
+            is_xmas_active = time.time() < 1799087400
+            p_name = str(data.get("plan_name") or "").strip()
+            p_price = str(data.get("plan_price") or "").strip()
+            p_old = str(data.get("plan_old_price") or "").strip() if is_xmas_active else ""
+            ad_fmt = str(data.get("ad_format") or "").strip()
+            ad_title = str(data.get("ad_title") or "").strip()
+            ad_text = str(data.get("ad_text") or "").strip()
+            ad_link = str(data.get("ad_link") or "").strip()
+            ad_vid = str(data.get("ad_video") or "").strip()
+
+            if not ad_title:
+                m_t = re.match(r"^\[([^\]]+)\]\s*(.+)$", title)
+                if m_t:
+                    parts_p = [x.strip() for x in m_t.group(1).split("•")]
+                    if not p_name and parts_p:
+                        p_name = parts_p[0]
+                    if not p_price and len(parts_p) > 1:
+                        p_price = parts_p[1]
+                    ad_title = m_t.group(2).strip()
+                else:
+                    ad_title = title
+
+            if details and not (ad_fmt or ad_text or ad_link):
+                for seg in details.split("|"):
+                    seg = seg.strip()
+                    low_seg = seg.lower()
+                    if low_seg.startswith("format:"):
+                        ad_fmt = seg.split(":", 1)[1].strip()
+                    elif low_seg.startswith("text:"):
+                        ad_text = seg.split(":", 1)[1].strip()
+                    elif low_seg.startswith(("link:", "link/media:")):
+                        ad_link = seg.split(":", 1)[1].strip()
+                    elif low_seg.startswith("video:"):
+                        ad_vid = seg.split(":", 1)[1].strip()
+                    elif not ad_text:
+                        ad_text = seg
+
+            status_line = "✅ Payment Proof Attached" if screenshot_b64 else "📩 Promotion Inquiry"
+            price_line = f"<b>{html.escape(p_price)}</b>" + (f"  <i>(<s>{html.escape(p_old)}</s>)</i>" if (is_xmas_active and p_old) else "")
+            plan_line = html.escape(p_name or "Custom Plan") + (" (🎄 Xmas Offer)" if (is_xmas_active and p_old) else "")
+
+            blocks = [
+                "📢 <b>NEW PROMOTION BOOKING</b>",
+                "━━━━━━━━━━━━━━━━━━━━",
+                "",
+                f"💳 <b>Status:</b> {status_line}",
+                f"🗓 <b>Plan:</b> {plan_line}",
+            ]
+            if p_price:
+                blocks.append(f"💰 <b>Amount:</b> {price_line}")
+            if ad_fmt:
+                blocks.append(f"🎨 <b>Format:</b> {html.escape(ad_fmt)}")
+            blocks.extend([
+                "",
+                "━━━━━━━━━━━━━━━━━━━━",
+                "",
+                f"📌 <b>Ad Title:</b>\n{html.escape(ad_title)}",
+            ])
+            if ad_text:
+                blocks.append(f"\n💬 <b>Ad Message:</b>\n{html.escape(ad_text)}")
+            if ad_link:
+                blocks.append(f"\n🔗 <b>Target Link:</b>\n{html.escape(ad_link)}")
+            if ad_vid:
+                blocks.append(f"\n🎬 <b>Video Link:</b>\n{html.escape(ad_vid)}")
+            if contact:
+                blocks.append(f"\n👤 <b>Contact:</b>\n<code>{html.escape(contact)}</code>")
+            blocks.extend([
+                "",
+                "━━━━━━━━━━━━━━━━━━━━",
+                f"🕒 <b>Time:</b> {_ist_str(now)}",
+            ])
+            msg_text = "\n".join(blocks)
+        else:
+            badge = "🛠 <b>Problem Report</b>" if req_type == "problem" else "🎬 <b>New Movie Request</b>"
+            msg_text = (
+                f"{badge}\n\n"
+                f"📌 <b>Title:</b> {html.escape(title)}\n"
+                + (f"📝 <b>Details:</b> {html.escape(details)}\n" if details else "")
+                + (f"👤 <b>From:</b> {html.escape(contact)}\n" if contact else "")
+            )
         try:
             sent_photo = False
             if screenshot_b64.startswith("data:image/") and "," in screenshot_b64:

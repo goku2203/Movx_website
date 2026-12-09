@@ -21,7 +21,7 @@
   var IS_XMAS_ACTIVE = NOW_TS < XMAS_END_TS;
   var SHOW_XMAS_BYE  = IS_XMAS_ACTIVE && NOW_TS >= XMAS_WARN_TS;
 
-  var promoPrices = { p1: '₹99', p2: '₹179', p7: '₹499' };
+  var promoPrices = { p1: '₹29', p2: '₹99', p7: '₹299', o1: '₹49', o2: '₹129', o7: '₹349' };
   var payCfg = { upi: '', name: 'Goku Stark' };
 
   function getPref(k, def) { try { var v = localStorage.getItem(k); return v == null ? def : v === '1'; } catch (e) { return def; } }
@@ -38,6 +38,10 @@
       if (c.promoPrice1Day) promoPrices.p1 = String(c.promoPrice1Day).trim();
       if (c.promoPrice2Days) promoPrices.p2 = String(c.promoPrice2Days).trim();
       if (c.promoPrice7Days) promoPrices.p7 = String(c.promoPrice7Days).trim();
+      if (c.promoPrice3Days) promoPrices.p2 = String(c.promoPrice3Days).trim();
+      if (c.promoOldPrice1Day) promoPrices.o1 = String(c.promoOldPrice1Day).trim();
+      if (c.promoOldPrice3Days || c.promoOldPrice2Days) promoPrices.o2 = String(c.promoOldPrice3Days || c.promoOldPrice2Days).trim();
+      if (c.promoOldPrice7Days) promoPrices.o7 = String(c.promoOldPrice7Days).trim();
       if (c.donateUpiId) payCfg.upi = String(c.donateUpiId).trim();
       if (c.donateName) payCfg.name = String(c.donateName).trim();
     };
@@ -110,7 +114,10 @@
     '.gs-promo-info{padding:11px 13px;border-radius:15px;background:rgba(245,158,11,.10);border:1px solid rgba(251,191,36,.28);margin-bottom:11px;font-size:12px;line-height:1.5}' +
     'html[data-theme=light] .gs-promo-info{background:rgba(249,115,22,.08);border-color:rgba(234,88,12,.25)}' +
     '.gs-plans{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}' +
-    '.gs-plan{padding:10px 6px;border-radius:14px;text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);cursor:pointer;font-size:12px;font-weight:700;color:inherit}' +
+    '.gs-plan{position:relative;overflow:hidden;padding:12px 6px;border-radius:14px;text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);cursor:pointer;font-size:12px;font-weight:700;color:inherit}' +
+    '.gs-plan.has-xmas{padding:20px 6px 10px}' +
+    '.gs-xmas-tag{position:absolute;top:0;right:0;padding:2px 6px;font-size:8px;font-weight:800;letter-spacing:.02em;color:#fff;background:linear-gradient(135deg,#059669,#16a34a);border-bottom-left-radius:8px;line-height:1.25;white-space:nowrap}' +
+    '.gs-old-p{text-decoration:line-through;opacity:.68;font-size:10.5px;font-weight:600;margin-right:4px}' +
     'html[data-theme=light] .gs-plan{background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.12)}' +
     '.gs-plan.on{background:linear-gradient(135deg,#e50914,#ff6a3d);border-color:rgba(255,255,255,.35);color:#fff}' +
     '.gs-fmts{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 11px}' +
@@ -243,7 +250,9 @@
     var ov = document.createElement('div');
     ov.className = 'gs-set-ov';
     var p1 = promoPrices.p1, p2 = promoPrices.p2, p7 = promoPrices.p7;
-    var selPlanName = '1 Day', selPlanPrice = p1, selFmt = 'Text / Post';
+    var o1 = IS_XMAS_ACTIVE ? (promoPrices.o1 || '₹49') : '', o2 = IS_XMAS_ACTIVE ? (promoPrices.o2 || '₹129') : '', o7 = IS_XMAS_ACTIVE ? (promoPrices.o7 || '₹349') : '';
+    var xTag = IS_XMAS_ACTIVE ? '<span class="gs-xmas-tag">🎄 Xmas Offer</span>' : '', xCls = IS_XMAS_ACTIVE ? ' has-xmas' : '';
+    var selPlanName = '1 Day', selPlanPrice = p1, selPlanOld = o1, selFmt = 'Text / Post';
     var payConfirmed = false, proofBase64 = '', adImgBase64 = '', closeInt = null;
 
     ov.innerHTML =
@@ -254,12 +263,12 @@
 
         // STEP 1
         '<div id="gsStep1">' +
-          '<div class="gs-promo-info"><b style="color:#fbbf24">🚀 Promote on GokuStark Home Screen</b><br/>Reach active daily users across Android App, Mobile &amp; PC. Select your plan &amp; format, then click <b>Next</b>.</div>' +
+          '<div class="gs-promo-info"><b style="color:#fbbf24">🚀 Promote in 2 High-Visibility Spots!</b><br/>Your ad displays on <b>1) Home Screen Spotlight</b> &amp; <b>2) Movie Page (Right Above Download Button)</b> across Android App, Mobile &amp; PC. ' + (IS_XMAS_ACTIVE ? 'Pick a 🎄 Christmas Offer plan' : 'Select your plan &amp; format') + ' &amp; tap <b>Next</b>.</div>' +
           '<div style="font-size:11.5px;font-weight:700;opacity:.8">1. Choose Duration Plan:</div>' +
           '<div class="gs-plans">' +
-            '<button type="button" class="gs-plan on" data-name="1 Day" data-price="' + p1 + '">1 Day<br/><small>' + p1 + '</small></button>' +
-            '<button type="button" class="gs-plan" data-name="2 Days" data-price="' + p2 + '">2 Days<br/><small>' + p2 + '</small></button>' +
-            '<button type="button" class="gs-plan" data-name="7 Days" data-price="' + p7 + '">7 Days<br/><small>' + p7 + '</small></button>' +
+            '<button type="button" class="gs-plan on' + xCls + '" data-name="1 Day" data-price="' + p1 + '" data-old="' + o1 + '">' + xTag + '1 Day<br/><small>' + (o1 ? '<s class="gs-old-p">' + o1 + '</s>' : '') + '<b>' + p1 + '</b></small></button>' +
+            '<button type="button" class="gs-plan' + xCls + '" data-name="3 Days" data-price="' + p2 + '" data-old="' + o2 + '">' + xTag + '3 Days<br/><small>' + (o2 ? '<s class="gs-old-p">' + o2 + '</s>' : '') + '<b>' + p2 + '</b></small></button>' +
+            '<button type="button" class="gs-plan' + xCls + '" data-name="7 Days" data-price="' + p7 + '" data-old="' + o7 + '">' + xTag + '7 Days<br/><small>' + (o7 ? '<s class="gs-old-p">' + o7 + '</s>' : '') + '<b>' + p7 + '</b></small></button>' +
           '</div>' +
           '<div style="font-size:11.5px;font-weight:700;opacity:.8;margin-top:4px">2. Choose Promotion Format:</div>' +
           '<div class="gs-fmts">' +
@@ -319,7 +328,7 @@
     ov.querySelectorAll('.gs-plan').forEach(function (b) {
       b.addEventListener('click', function () {
         ov.querySelectorAll('.gs-plan').forEach(function (x) { x.classList.remove('on'); });
-        b.classList.add('on'); selPlanName = b.dataset.name; selPlanPrice = b.dataset.price;
+        b.classList.add('on'); selPlanName = b.dataset.name; selPlanPrice = b.dataset.price; selPlanOld = b.dataset.old || '';
       });
     });
     ov.querySelectorAll('.gs-fmt').forEach(function (b) {
@@ -411,7 +420,15 @@
           details: details,
           contact: contact,
           screenshot: proofBase64,
-          ad_image: adImgBase64
+          ad_image: adImgBase64,
+          plan_name: selPlanName,
+          plan_price: selPlanPrice,
+          plan_old_price: IS_XMAS_ACTIVE ? selPlanOld : '',
+          ad_format: fmtInfo,
+          ad_title: title,
+          ad_text: msg,
+          ad_link: link,
+          ad_video: vid
         })
       }).then(function () {
         ov.querySelector('#gsStep2').style.display = 'none';
