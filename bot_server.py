@@ -1007,7 +1007,7 @@ async def cmd_add_promotion(client: Client, message: Message):
             "<code>/add_promotion Title | Short Description | https://your-link</code>\n\n"
             "Example:\n"
             "<code>/add_promotion IPL Live Updates | Join for instant match alerts! | https://t.me/mychannel</code>\n\n"
-            "Then tap <b>1 Day</b>, <b>2 Days</b>, or <b>7 Days</b> — it will automatically remove itself when time ends!",
+            "Then tap <b>1 Day</b>, <b>3 Days</b>, or <b>7 Days</b> — it will automatically remove itself when time ends!",
             parse_mode=enums.ParseMode.HTML,
         )
     parts = [p.strip() for p in raw.split("|")]
@@ -1023,7 +1023,7 @@ async def cmd_add_promotion(client: Client, message: Message):
     kb = InlineKeyboardMarkup([
         [
             InlineKeyboardButton("⚡ 1 Day", callback_data=f"promo_set_{pid}_1"),
-            InlineKeyboardButton("🔥 2 Days", callback_data=f"promo_set_{pid}_2"),
+            InlineKeyboardButton("🔥 3 Days", callback_data=f"promo_set_{pid}_3"),
             InlineKeyboardButton("👑 7 Days", callback_data=f"promo_set_{pid}_7"),
         ],
         [InlineKeyboardButton("❌ Cancel", callback_data=f"promo_cancel_{pid}")],
@@ -1059,6 +1059,32 @@ async def cmd_list_promotions(client: Client, message: Message):
         parse_mode=enums.ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup(btns),
     )
+
+
+@bot.on_message(filters.command("del_promotion") & filters.private)
+async def cmd_del_promotion(client: Client, message: Message):
+    if not await owner_only(message):
+        return
+    arg = message.command[1].strip().lower() if len(message.command) > 1 else ""
+    cfg = await load_overrides()
+    now_ts = int(time.time())
+    promos = [p for p in (cfg.get("_promotions") or []) if int(p.get("expires_at", 0)) > now_ts]
+    if not promos:
+        if cfg.get("_promotions"):
+            cfg["_promotions"] = []
+            await save_overrides(cfg)
+        return await message.reply_text("ℹ️ No active promotions to delete.")
+    if arg == "all":
+        cfg["_promotions"] = []
+        await save_overrides(cfg)
+        return await message.reply_text("🗑 All active promotions deleted!")
+    from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+    lines, btns = [], []
+    for i, p in enumerate(promos, 1):
+        rem_h = max(1, int((int(p["expires_at"]) - now_ts) / 3600))
+        lines.append(f"{i}. <b>{html.escape(p['title'])}</b> — expires in ~{rem_h}h")
+        btns.append([InlineKeyboardButton(f"🗑 Delete: {p['title'][:24]}", callback_data=f"promo_del_{p['id']}")])
+    await message.reply_text("🗑 <b>Delete Promotion</b>\n\n" + "\n".join(lines), parse_mode=enums.ParseMode.HTML, reply_markup=InlineKeyboardMarkup(btns))
 
 
 @bot.on_callback_query(filters.regex(r"^promo_"))

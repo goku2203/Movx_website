@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GokuStark</string>
-    <string name="website_url">https://movx-website-581h.onrender.com</string>
+    <string name="website_url">https://movx-website-7fu2.onrender.com</string>
     <!-- Splash screen wait time in milliseconds (2600 = 2.6 sec) -->
     <integer name="splash_duration_ms">2600</integer>
 </resources>

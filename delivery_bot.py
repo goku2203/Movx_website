@@ -370,7 +370,7 @@ def _register_handlers(app: Client):
     # 2) /help
     @app.on_message(filters.command("help") & filters.private)
     async def cmd_help(client: Client, message: Message):
-        lim = float(_settings_cache.get("direct_limit_gb", 1.0))
+        lim = float(_settings_cache.get("direct_limit_gb", 0.0))
         hours = float(_settings_cache.get("auto_delete_hours", 5))
         lim_txt = f"{lim:.1f} GB" if lim > 0 else "all sizes"
         del_txt = _fmt_hours(hours) if hours > 0 else "disabled"
@@ -479,7 +479,7 @@ def _register_handlers(app: Client):
             await cb.answer(f"Auto-Delete: {_fmt_hours(nxt)}")
         elif action == "dbot_cycle_lim":
             opts = [0.5, 1.0, 1.5, 2.0, 0.0]
-            cur = float(_settings_cache.get("direct_limit_gb", 1.0))
+            cur = float(_settings_cache.get("direct_limit_gb", 0.0))
             nxt = opts[(opts.index(cur) + 1) % len(opts)] if cur in opts else 1.0
             _settings_cache["direct_limit_gb"] = nxt
             await save_delivery_settings()

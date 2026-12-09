@@ -209,6 +209,11 @@ public class MainActivity extends AppCompatActivity {
                     return true;
                 }
 
+                // Never allow Render.com marketing homepage to open inside GokuStark App
+                if (host.equals("render.com") || host.endsWith(".render.com")) {
+                    return true;
+                }
+
                 if (host.contains("youtube.com") || host.contains("youtu.be") || host.contains("t.me") || host.contains("telegram.me") || host.contains("telegram.dog") || url.startsWith("tg:")) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));
@@ -220,14 +225,28 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                setGlassLoader(false);
-                // Detect Render suspended page and switch cleanly to dark Retry screen + auto-refresh URL from GitHub
+                // Detect Render waking-up / suspended interstitials and keep GokuStark dark loader cleanly over them
                 view.evaluateJavascript(
-                        "(function(){var t=(document.body&&document.body.innerText||'').toLowerCase();return t.indexOf('service has been suspended')>-1?'SUSPENDED':'OK';})()",
+                        "(function(){var t=(document.body&&document.body.innerText||'').toLowerCase();" +
+                        "if(t.indexOf('service has been suspended')>-1)return 'SUSPENDED';" +
+                        "if((t.indexOf('application loading')>-1&&t.indexOf('service waking up')>-1)||t.indexOf('start building on render today')>-1)return 'WAKING';" +
+                        "return 'OK';})()",
                         val -> {
                             if (val != null && val.contains("SUSPENDED")) {
+                                setGlassLoader(false);
                                 offlineView.setVisibility(View.VISIBLE);
                                 refreshRenderUrlFromGitHub(true);
+                            } else if (val != null && val.contains("WAKING")) {
+                                if (webView != null) webView.setVisibility(View.INVISIBLE);
+                                setGlassLoader(true);
+                                handler.postDelayed(() -> {
+                                    if (!isFinishing() && !isDestroyed() && webView != null) {
+                                        webView.loadUrl(siteUrl);
+                                    }
+                                }, 4000);
+                            } else {
+                                if (webView != null) webView.setVisibility(View.VISIBLE);
+                                setGlassLoader(false);
                             }
                         }
                 );

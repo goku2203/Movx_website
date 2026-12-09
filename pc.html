@@ -137,6 +137,7 @@ select:focus{border-color:var(--accent)}
 .hero-track{display:flex;will-change:transform;touch-action:pan-y}
 .hero-slide{flex:0 0 100%;min-width:0;position:relative;min-height:var(--hero-h);display:flex;align-items:flex-end;color:#fff}
 .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
+@keyframes gsHeroZoom{0%{transform:scale(1)}100%{transform:scale(1.07)}}@keyframes gsHeroSheen{0%{transform:translateX(-140%) skewX(-22deg);opacity:0}12%{opacity:1}85%{opacity:1}100%{transform:translateX(260%) skewX(-22deg);opacity:0}}.hero-slide{overflow:hidden}.hero-slide.is-active .hero-bg{animation:gsHeroZoom 4.4s ease-out forwards;will-change:transform}.hero-slide.is-active::after{content:"";position:absolute;inset:0;width:48%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);pointer-events:none;z-index:1;animation:gsHeroSheen 3.2s cubic-bezier(.4,0,.2,1) .25s forwards}
 .hero-shade{position:absolute;inset:0;background:var(--hero-shade)}
 .hero-content{position:relative;z-index:2;width:100%;max-width:1440px;margin:0 auto;padding:var(--hero-pad);display:flex;flex-direction:column;gap:12px}
 .badges{display:flex;flex-wrap:wrap;gap:7px}
@@ -732,13 +733,21 @@ function initHero() {
     track.style.transform = `translate3d(calc(${-pos * 100}% + ${off}px),0,0)`;
   };
   const mark = () => { const a = n > 1 ? (pos - 1 + n) % n : 0; dots.forEach((d, i) => d.classList.toggle('active', i === a)); };
+  const syncActiveSlide = () => {
+    const kids = [...track.children];
+    kids.forEach(s => s.classList.remove('is-active'));
+    const cur = kids[pos];
+    if (cur) { void cur.offsetWidth; cur.classList.add('is-active'); }
+  };
   const fix = () => {
     if (n < 2) return;
     if (pos === 0) { pos = n; place(false); } else if (pos === n + 1) { pos = 1; place(false); }
     busy = false;
+    syncActiveSlide();
   };
   const go = k => {
     if (n < 2 || busy) return;
+    [...track.children].forEach(s => s.classList.remove('is-active'));
     busy = true; pos = k; place(true); mark();
     const my = ++tk; setTimeout(() => { if (my === tk) fix(); }, 950);
   };
@@ -758,7 +767,7 @@ function initHero() {
     if (!drag) return; drag = false;
     if (lock === 'x' && Math.abs(dx) > 45) go(dx < 0 ? pos + 1 : pos - 1); else place(true);
   });
-  place(false); mark(); play();
+  place(false); mark(); syncActiveSlide(); play();
   S.hero.stop = stop; S.hero.el = root;
 }
 function heroStep(dir) { const r = S.hero.el; if (r && r._go) r._go(r._pos() + dir); }
@@ -874,7 +883,7 @@ async function sendPromotion() {
   const ptype = (S.promoType || 'Post') === 'Other' ? (otherVal || 'Other') : (S.promoType || 'Post');
   if (!title || !link) return toast('Please enter Title & Link!');
   const planMap = { '1': `1 Day (${S.cfg.promoPrice1Day || '₹29'})`, '3': `3 Days (${S.cfg.promoPrice3Days || S.cfg.promoPrice2Days || '₹99'})`, '7': `7 Days (${S.cfg.promoPrice7Days || '₹299'})` };
-  const pLabel = planMap[S.promoPlan || '2'] || '2 Days (₹179)';
+  const pLabel = planMap[S.promoPlan || '3'] || '3 Days (₹99)';
   const btn = $('#promoSend'), lbl = $('span', btn);
   btn.disabled = true; lbl.textContent = 'Sending…';
   try {
