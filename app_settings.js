@@ -12,7 +12,7 @@
   var NOTIF_KEY = 'gs_notif_enabled_v1';
   var HAPTIC_KEY = 'gs_haptic_sound_v1';
   var BYE_SEEN_KEY = 'gs_xmas_bye_2027_seen';
-  var TAP_SOUND_STYLE = 'glass';
+  var TAP_SOUND_STYLE = 'pop';
 
   // Exact IST Cutoffs:
   // Jan 1, 2027 00:00 IST (Farewell Popup Start) = Dec 31, 2026 18:30 UTC
@@ -69,13 +69,14 @@
   }
 
   function triggerTapFeedback() {
+    if (window.__gsNativeTouchWired) return;
     if (!getPref(HAPTIC_KEY, true)) return;
     playTapSound();
     try {
       if (window.GokuApp && typeof window.GokuApp.hapticClick === 'function') {
         window.GokuApp.hapticClick();
       } else if (navigator.vibrate) {
-        navigator.vibrate(14);
+        navigator.vibrate(20);
       }
     } catch (e) {}
   }

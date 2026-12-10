@@ -1,4 +1,4 @@
-🔊 𝗧𝗼𝘂𝗰𝗵 𝗦𝗼𝘂𝗻𝗱 & 𝗩𝗶𝗯𝗿𝗮𝘁𝗲: Crisp click sound + soft haptic on tabs & top icons (Settings toggle)
+🔊 𝗧𝗼𝘂𝗰𝗵 𝗦𝗼𝘂𝗻𝗱 & 𝗩𝗶𝗯𝗿𝗮𝘁𝗲: Native click sound + real vibration on tabs & top icons
+⚙️ 𝗦𝗲𝘁𝘁𝗶𝗻𝗴𝘀 𝗧𝗼𝗴𝗴𝗹𝗲: Turn Touch Sound & Vibrate ON/OFF anytime in App Settings
 🚀 𝗔𝘂𝘁𝗼 𝗦𝗲𝗿𝘃𝗲𝗿 𝗦𝘄𝗶𝘁𝗰𝗵: Seamless auto-reconnect if server changes (zero reinstall)
-⬆️ 𝗜𝗻-𝗔𝗽𝗽 𝗨𝗽𝗱𝗮𝘁𝗲 𝗙𝗶𝘅: Reliable automatic update popup inside the app
 🔐 𝗘𝗻𝗵𝗮𝗻𝗰𝗲𝗱 𝗔𝗽𝗽 𝗦𝗲𝗰𝘂𝗿𝗶𝘁𝘆: Secured release signing & stability improvements

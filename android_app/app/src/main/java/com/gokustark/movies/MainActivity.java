@@ -97,7 +97,6 @@ public class MainActivity extends AppCompatActivity {
             playNativeClickSound();
         }
 
-        /** Instant native download bridge called directly by the website Download button */
         @JavascriptInterface
         public void downloadMovie(String url) {
             if (url == null || url.trim().isEmpty()) return;
@@ -141,7 +140,6 @@ public class MainActivity extends AppCompatActivity {
         offlineView = findViewById(R.id.offlineView);
         Button retryBtn = findViewById(R.id.retryBtn);
 
-        // Style frosted glass orb for the app-only circle loader
         float d = getResources().getDisplayMetrics().density;
         GradientDrawable orbBg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -151,7 +149,6 @@ public class MainActivity extends AppCompatActivity {
         orbBg.setStroke((int) (1.2f * d), 0x4DFFFFFF);
         glassLoaderOrb.setBackground(orbBg);
 
-        // Hardware acceleration + smooth scrolling for Android App
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -221,7 +218,6 @@ public class MainActivity extends AppCompatActivity {
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
                 String path = uri.getPath() != null ? uri.getPath().toLowerCase() : "";
 
-                // Direct movie download link -> open browser chooser immediately (no WebView lag)
                 if (path.contains("/download/")) {
                     openDownloadInBrowser(url, null, null, null);
                     return true;
@@ -236,7 +232,6 @@ public class MainActivity extends AppCompatActivity {
                     return true;
                 }
 
-                // Never allow Render.com marketing homepage to open inside GokuStark App
                 if (host.equals("render.com") || host.endsWith(".render.com")) {
                     return true;
                 }
@@ -252,7 +247,6 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                // Detect Render suspended / deleted (Not Found) / waking-up pages & auto-jump to new renderApiUrl
                 view.evaluateJavascript(
                         "(function(){var t=(document.body&&document.body.innerText||'').toLowerCase();" +
                         "if(t.indexOf('service has been suspended')>-1||(t.trim()==='not found'&&location.hostname.indexOf('onrender.com')>-1))return 'SUSPENDED';" +
@@ -319,7 +313,114 @@ public class MainActivity extends AppCompatActivity {
         handler.postDelayed(gateSafety, 30000);
     }
 
-    /** Reads renderApiUrl from GitHub site_config.json so all existing users auto-jump to a new Render account! */
+    private short[] buildTapClickPcm(String style) {
+        int sr = 22050;
+        double dur = "tap".equals(style) ? 0.035 : ("glass".equals(style) ? 0.055 : 0.045);
+        int len = (int) (sr * dur);
+        short[] pcm = new short[len];
+        double fStart = "glass".equals(style) ? 1180.0 : ("tap".equals(style) ? 440.0 : 760.0);
+        double fEnd = "glass".equals(style) ? 540.0 : ("tap".equals(style) ? 120.0 : 260.0);
+        double phase = 0.0;
+        for (int i = 0; i < len; i++) {
+            double t = (double) i / len;
+            double freq = fStart * Math.pow(fEnd / fStart, t);
+            phase += 2.0 * Math.PI * freq / sr;
+            double env = Math.sin(Math.min(1.0, t * 8.0) * Math.PI * 0.5) * Math.pow(1.0 - t, 2.2);
+            double wave = "tap".equals(style) ? (2.0 / Math.PI) * Math.asin(Math.sin(phase)) : Math.sin(phase);
+            pcm[i] = (short) (wave * env * 14000.0);
+        }
+        return pcm;
+    }
+
+    private void playNativeClickSound() {
+        final short[] pcm = tapClickPcm;
+        if (pcm == null || pcm.length == 0) return;
+        new Thread(() -> {
+            AudioTrack track = null;
+            try {
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build();
+                AudioFormat fmt = new AudioFormat.Builder()
+                        .setSampleRate(22050)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build();
+                int bufBytes = Math.max(pcm.length * 2,
+                        AudioTrack.getMinBufferSize(22050, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT));
+                track = new AudioTrack(attrs, fmt, bufBytes, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE);
+                track.write(pcm, 0, pcm.length);
+                track.play();
+                Thread.sleep(90);
+            } catch (Throwable ignored) {
+            } finally {
+                if (track != null) {
+                    try { track.stop(); } catch (Throwable ignored) {}
+                    try { track.release(); } catch (Throwable ignored) {}
+                }
+            }
+        }).start();
+    }
+
+    private void triggerNativeVibrate() {
+        runOnUiThread(() -> {
+            boolean vibrated = false;
+            try {
+                Vibrator v = null;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    VibratorManager vm = (VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE);
+                    if (vm != null) v = vm.getDefaultVibrator();
+                } else {
+                    v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                }
+                if (v != null && v.hasVibrator()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        v.vibrate(VibrationEffect.createOneShot(22, VibrationEffect.DEFAULT_AMPLITUDE));
+                    } else {
+                        v.vibrate(22);
+                    }
+                    vibrated = true;
+                }
+            } catch (Throwable ignored) {}
+            if (!vibrated && webView != null) {
+                webView.performHapticFeedback(
+                        HapticFeedbackConstants.VIRTUAL_KEY,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING | HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+                );
+            }
+        });
+    }
+
+    private void injectNativeTouchAndSettings(WebView view) {
+        String js = "(function(){" +
+                "if(window.__gsNativeTouchWired)return;window.__gsNativeTouchWired=true;" +
+                "document.addEventListener('click',function(e){" +
+                "  if(!e||!e.target||typeof e.target.closest!=='function')return;" +
+                "  var hit=e.target.closest('#bottomnav button,#topbar [data-act=\"searchpage\"],#topbar .gsd-btn,#topbar #gsSettingsBtn');" +
+                "  if(hit&&window.GokuApp&&typeof window.GokuApp.hapticClick==='function'){try{window.GokuApp.hapticClick();}catch(err){}}" +
+                "},true);" +
+                "function ensureToggle(){" +
+                "  var notifSw=document.getElementById('gsSwNotif');" +
+                "  if(!notifSw||document.getElementById('gsSwHaptic'))return;" +
+                "  var notifRow=notifSw.closest('.gs-set-row');if(!notifRow||!notifRow.parentNode)return;" +
+                "  var on=true;try{if(window.GokuApp&&typeof window.GokuApp.isHapticEnabled==='function')on=!!window.GokuApp.isHapticEnabled();}catch(e){}" +
+                "  var row=document.createElement('div');row.className='gs-set-row';" +
+                "  row.innerHTML='<div><b>\\uD83D\\uDD0A Touch Sound & Vibrate</b><small>Click sound & soft vibration on tabs & top icons</small></div><div class=\"gs-sw '+(on?'on':'')+'\" id=\"gsSwHaptic\"></div>';" +
+                "  notifRow.parentNode.insertBefore(row,notifRow.nextSibling);" +
+                "  row.querySelector('#gsSwHaptic').addEventListener('click',function(){" +
+                "    var isOn=this.classList.toggle('on');" +
+                "    try{localStorage.setItem('gs_haptic_sound_v1',isOn?'1':'0');}catch(e){}" +
+                "    try{if(window.GokuApp&&typeof window.GokuApp.setHapticEnabled==='function')window.GokuApp.setHapticEnabled(isOn);}catch(e){}" +
+                "    if(isOn&&window.GokuApp&&typeof window.GokuApp.hapticClick==='function'){try{window.GokuApp.hapticClick();}catch(e){}}" +
+                "  });" +
+                "}" +
+                "ensureToggle();" +
+                "new MutationObserver(ensureToggle).observe(document.body,{childList:true,subtree:true});" +
+                "})();";
+        view.evaluateJavascript(js, null);
+    }
+
     private void refreshRenderUrlFromGitHub(boolean fromErrorOrSuspended) {
         new Thread(() -> {
             java.net.HttpURLConnection c = null;
@@ -398,122 +499,6 @@ public class MainActivity extends AppCompatActivity {
     private void setGlassLoader(boolean show) {
         if (glassLoaderWrap == null) return;
         glassLoaderWrap.setVisibility(show ? View.VISIBLE : View.GONE);
-    }
-
-    /** Generates a clean 45ms crisp soft-pop PCM click sound (100% offline, zero external files) */
-    private short[] buildTapClickPcm(String style) {
-        int sr = 22050;
-        double dur = "tap".equals(style) ? 0.035 : ("glass".equals(style) ? 0.055 : 0.045);
-        int len = (int) (sr * dur);
-        short[] pcm = new short[len];
-        double fStart = "glass".equals(style) ? 1180.0 : ("tap".equals(style) ? 440.0 : 760.0);
-        double fEnd = "glass".equals(style) ? 540.0 : ("tap".equals(style) ? 120.0 : 260.0);
-        double phase = 0.0;
-        for (int i = 0; i < len; i++) {
-            double t = (double) i / len;
-            double freq = fStart * Math.pow(fEnd / fStart, t);
-            phase += 2.0 * Math.PI * freq / sr;
-            double env = Math.sin(Math.min(1.0, t * 8.0) * Math.PI * 0.5) * Math.pow(1.0 - t, 2.2);
-            double wave = "tap".equals(style) ? (2.0 / Math.PI) * Math.asin(Math.sin(phase)) : Math.sin(phase);
-            pcm[i] = (short) (wave * env * 14000.0);
-        }
-        return pcm;
-    }
-
-    /** Plays the crisp native click sound on a lightweight background thread */
-    private void playNativeClickSound() {
-        final short[] pcm = tapClickPcm;
-        if (pcm == null || pcm.length == 0) return;
-        new Thread(() -> {
-            AudioTrack track = null;
-            try {
-                AudioAttributes attrs = new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build();
-                AudioFormat fmt = new AudioFormat.Builder()
-                        .setSampleRate(22050)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build();
-                int bufBytes = Math.max(pcm.length * 2,
-                        AudioTrack.getMinBufferSize(22050, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT));
-                track = new AudioTrack(attrs, fmt, bufBytes, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE);
-                track.write(pcm, 0, pcm.length);
-                track.play();
-                Thread.sleep(90);
-            } catch (Throwable ignored) {
-            } finally {
-                if (track != null) {
-                    try { track.stop(); } catch (Throwable ignored) {}
-                    try { track.release(); } catch (Throwable ignored) {}
-                }
-            }
-        }).start();
-    }
-
-    /** Triggers crisp 22ms native Android vibration with safe fallback across all Android versions */
-    private void triggerNativeVibrate() {
-        runOnUiThread(() -> {
-            boolean vibrated = false;
-            try {
-                Vibrator v = null;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    VibratorManager vm = (VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE);
-                    if (vm != null) v = vm.getDefaultVibrator();
-                } else {
-                    v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-                }
-                if (v != null && v.hasVibrator()) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        v.vibrate(VibrationEffect.createOneShot(22, VibrationEffect.DEFAULT_AMPLITUDE));
-                    } else {
-                        v.vibrate(22);
-                    }
-                    vibrated = true;
-                }
-            } catch (Throwable ignored) {}
-            if (!vibrated && webView != null) {
-                webView.performHapticFeedback(
-                        HapticFeedbackConstants.VIRTUAL_KEY,
-                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING | HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-                );
-            }
-        });
-    }
-
-    /**
-     * Injects App-only click listener (Bottom 4 Tabs + Top Search, Donate, Settings)
-     * and guarantees the "Touch Sound & Vibrate" toggle appears inside App Settings
-     * even if app_settings.js is cached or Render has not been redeployed yet.
-     */
-    private void injectNativeTouchAndSettings(WebView view) {
-        String js = "(function(){" +
-                "if(window.__gsNativeTouchWired)return;window.__gsNativeTouchWired=true;" +
-                "document.addEventListener('click',function(e){" +
-                "  if(!e||!e.target||typeof e.target.closest!=='function')return;" +
-                "  var hit=e.target.closest('#bottomnav button,#topbar [data-act=\"searchpage\"],#topbar .gsd-btn,#topbar #gsSettingsBtn');" +
-                "  if(hit&&window.GokuApp&&typeof window.GokuApp.hapticClick==='function'){try{window.GokuApp.hapticClick();}catch(err){}}" +
-                "},true);" +
-                "function ensureToggle(){" +
-                "  var notifSw=document.getElementById('gsSwNotif');" +
-                "  if(!notifSw||document.getElementById('gsSwHaptic'))return;" +
-                "  var notifRow=notifSw.closest('.gs-set-row');if(!notifRow||!notifRow.parentNode)return;" +
-                "  var on=true;try{if(window.GokuApp&&typeof window.GokuApp.isHapticEnabled==='function')on=!!window.GokuApp.isHapticEnabled();}catch(e){}" +
-                "  var row=document.createElement('div');row.className='gs-set-row';" +
-                "  row.innerHTML='<div><b>\\uD83D\\uDD0A Touch Sound &amp; Vibrate</b><small>Click sound &amp; soft vibration on tabs &amp; top icons</small></div><div class=\"gs-sw '+(on?'on':'')+'\" id=\"gsSwHaptic\"></div>';" +
-                "  notifRow.parentNode.insertBefore(row,notifRow.nextSibling);" +
-                "  row.querySelector('#gsSwHaptic').addEventListener('click',function(){" +
-                "    var isOn=this.classList.toggle('on');" +
-                "    try{localStorage.setItem('gs_haptic_sound_v1',isOn?'1':'0');}catch(e){}" +
-                "    try{if(window.GokuApp&&typeof window.GokuApp.setHapticEnabled==='function')window.GokuApp.setHapticEnabled(isOn);}catch(e){}" +
-                "    if(isOn&&window.GokuApp&&typeof window.GokuApp.hapticClick==='function'){try{window.GokuApp.hapticClick();}catch(e){}}" +
-                "  });" +
-                "}" +
-                "ensureToggle();" +
-                "new MutationObserver(ensureToggle).observe(document.body,{childList:true,subtree:true});" +
-                "})();";
-        view.evaluateJavascript(js, null);
     }
 
     private void requestNotificationPermissionIfNeeded() {
