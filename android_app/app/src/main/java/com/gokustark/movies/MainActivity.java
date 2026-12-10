@@ -9,19 +9,20 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
-import android.media.AudioFormat;
-import android.media.AudioManager;
-import android.media.AudioTrack;
+import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.view.HapticFeedbackConstants;
+import android.view.SoundEffectConstants;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -41,7 +42,11 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.net.URLDecoder;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -63,7 +68,10 @@ public class MainActivity extends AppCompatActivity {
     private UpdateDialog updateDialog;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable gateSafety = () -> { if (updateDialog == null) joinGate = true; };
-    private short[] tapClickPcm;
+    private SoundPool clickSoundPool;
+    private int clickSoundId = 0;
+    private volatile boolean clickSoundReady = false;
+    private long lastHapticMs = 0;
 
     private class AppBridge {
         @JavascriptInterface
@@ -89,10 +97,13 @@ public class MainActivity extends AppCompatActivity {
             getSharedPreferences("gs_app_prefs", MODE_PRIVATE).edit().putBoolean("haptic_sound_enabled", enabled).apply();
         }
 
-        /** Native Android vibration + crisp click sound (works even if system haptics/touch sounds are OFF) */
+        /** Native Android vibration + instant SoundPool click sound (debounced to prevent double-fire) */
         @JavascriptInterface
         public void hapticClick() {
             if (!isHapticEnabled()) return;
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastHapticMs < 70) return;
+            lastHapticMs = now;
             triggerNativeVibrate();
             playNativeClickSound();
         }
@@ -296,7 +307,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.addJavascriptInterface(new AppBridge(), "GokuApp");
-        tapClickPcm = buildTapClickPcm("pop");
+        initClickSoundPool("pop");
 
         int deepMovieId = getIntent().getIntExtra("open_movie_id", 0);
         String startUrl = deepMovieId > 0 ? (siteUrl + "/#/movie/" + deepMovieId) : siteUrl;
@@ -313,54 +324,70 @@ public class MainActivity extends AppCompatActivity {
         handler.postDelayed(gateSafety, 30000);
     }
 
-    private short[] buildTapClickPcm(String style) {
-        int sr = 22050;
-        double dur = "tap".equals(style) ? 0.035 : ("glass".equals(style) ? 0.055 : 0.045);
-        int len = (int) (sr * dur);
-        short[] pcm = new short[len];
-        double fStart = "glass".equals(style) ? 1180.0 : ("tap".equals(style) ? 440.0 : 760.0);
-        double fEnd = "glass".equals(style) ? 540.0 : ("tap".equals(style) ? 120.0 : 260.0);
-        double phase = 0.0;
-        for (int i = 0; i < len; i++) {
-            double t = (double) i / len;
-            double freq = fStart * Math.pow(fEnd / fStart, t);
-            phase += 2.0 * Math.PI * freq / sr;
-            double env = Math.sin(Math.min(1.0, t * 8.0) * Math.PI * 0.5) * Math.pow(1.0 - t, 2.2);
-            double wave = "tap".equals(style) ? (2.0 / Math.PI) * Math.asin(Math.sin(phase)) : Math.sin(phase);
-            pcm[i] = (short) (wave * env * 14000.0);
-        }
-        return pcm;
+    private void initClickSoundPool(String style) {
+        try {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            clickSoundPool = new SoundPool.Builder()
+                    .setMaxStreams(4)
+                    .setAudioAttributes(attrs)
+                    .build();
+            clickSoundPool.setOnLoadCompleteListener((sp, sampleId, status) -> {
+                if (status == 0 && sampleId == clickSoundId) clickSoundReady = true;
+            });
+
+            int sr = 44100;
+            double dur = "tap".equals(style) ? 0.038 : ("glass".equals(style) ? 0.060 : 0.048);
+            int numSamples = (int) (sr * dur);
+            int dataBytes = numSamples * 2;
+            ByteBuffer bb = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN);
+            bb.put(new byte[]{'R', 'I', 'F', 'F'});
+            bb.putInt(36 + dataBytes);
+            bb.put(new byte[]{'W', 'A', 'V', 'E'});
+            bb.put(new byte[]{'f', 'm', 't', ' '});
+            bb.putInt(16);
+            bb.putShort((short) 1);
+            bb.putShort((short) 1);
+            bb.putInt(sr);
+            bb.putInt(sr * 2);
+            bb.putShort((short) 2);
+            bb.putShort((short) 16);
+            bb.put(new byte[]{'d', 'a', 't', 'a'});
+            bb.putInt(dataBytes);
+
+            double fStart = "glass".equals(style) ? 1180.0 : ("tap".equals(style) ? 440.0 : 760.0);
+            double fEnd = "glass".equals(style) ? 540.0 : ("tap".equals(style) ? 120.0 : 260.0);
+            double phase = 0.0;
+            for (int i = 0; i < numSamples; i++) {
+                double t = (double) i / numSamples;
+                double freq = fStart * Math.pow(fEnd / fStart, t);
+                phase += 2.0 * Math.PI * freq / sr;
+                double env = Math.sin(Math.min(1.0, t * 8.0) * Math.PI * 0.5) * Math.pow(1.0 - t, 2.0);
+                double wave = "tap".equals(style) ? (2.0 / Math.PI) * Math.asin(Math.sin(phase)) : Math.sin(phase);
+                short sample = (short) Math.max(-32767, Math.min(32767, wave * env * 22000.0));
+                bb.putShort(sample);
+            }
+
+            File wav = new File(getCacheDir(), "gs_tap_" + style + ".wav");
+            try (FileOutputStream fos = new FileOutputStream(wav)) {
+                fos.write(bb.array());
+            }
+            clickSoundId = clickSoundPool.load(wav.getAbsolutePath(), 1);
+        } catch (Throwable ignored) {}
     }
 
     private void playNativeClickSound() {
-        final short[] pcm = tapClickPcm;
-        if (pcm == null || pcm.length == 0) return;
-        new Thread(() -> {
-            AudioTrack track = null;
-            try {
-                AudioAttributes attrs = new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build();
-                AudioFormat fmt = new AudioFormat.Builder()
-                        .setSampleRate(22050)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build();
-                int bufBytes = Math.max(pcm.length * 2,
-                        AudioTrack.getMinBufferSize(22050, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT));
-                track = new AudioTrack(attrs, fmt, bufBytes, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE);
-                track.write(pcm, 0, pcm.length);
-                track.play();
-                Thread.sleep(90);
-            } catch (Throwable ignored) {
-            } finally {
-                if (track != null) {
-                    try { track.stop(); } catch (Throwable ignored) {}
-                    try { track.release(); } catch (Throwable ignored) {}
-                }
+        try {
+            if (clickSoundPool != null && clickSoundId != 0 && clickSoundReady) {
+                clickSoundPool.play(clickSoundId, 1.0f, 1.0f, 1, 0, 1.0f);
+                return;
             }
-        }).start();
+        } catch (Throwable ignored) {}
+        runOnUiThread(() -> {
+            if (webView != null) webView.playSoundEffect(SoundEffectConstants.CLICK);
+        });
     }
 
     private void triggerNativeVibrate() {
@@ -375,10 +402,21 @@ public class MainActivity extends AppCompatActivity {
                     v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
                 }
                 if (v != null && v.hasVibrator()) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        v.vibrate(VibrationEffect.createOneShot(22, VibrationEffect.DEFAULT_AMPLITUDE));
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        int amp = v.hasAmplitudeControl() ? 220 : VibrationEffect.DEFAULT_AMPLITUDE;
+                        VibrationAttributes va = new VibrationAttributes.Builder()
+                                .setUsage(VibrationAttributes.USAGE_TOUCH)
+                                .build();
+                        v.vibrate(VibrationEffect.createOneShot(28, amp), va);
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        int amp = v.hasAmplitudeControl() ? 220 : VibrationEffect.DEFAULT_AMPLITUDE;
+                        AudioAttributes aa = new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build();
+                        v.vibrate(VibrationEffect.createOneShot(28, amp), aa);
                     } else {
-                        v.vibrate(22);
+                        v.vibrate(28);
                     }
                     vibrated = true;
                 }
@@ -406,7 +444,7 @@ public class MainActivity extends AppCompatActivity {
                 "  var notifRow=notifSw.closest('.gs-set-row');if(!notifRow||!notifRow.parentNode)return;" +
                 "  var on=true;try{if(window.GokuApp&&typeof window.GokuApp.isHapticEnabled==='function')on=!!window.GokuApp.isHapticEnabled();}catch(e){}" +
                 "  var row=document.createElement('div');row.className='gs-set-row';" +
-                "  row.innerHTML='<div><b>\\uD83D\\uDD0A Touch Sound & Vibrate</b><small>Click sound & soft vibration on tabs & top icons</small></div><div class=\"gs-sw '+(on?'on':'')+'\" id=\"gsSwHaptic\"></div>';" +
+                "  row.innerHTML='<div><b>\\uD83D\\uDD0A Touch Sound &amp; Vibrate</b><small>Click sound &amp; soft vibration on tabs &amp; top icons</small></div><div class=\"gs-sw '+(on?'on':'')+'\" id=\"gsSwHaptic\"></div>';" +
                 "  notifRow.parentNode.insertBefore(row,notifRow.nextSibling);" +
                 "  row.querySelector('#gsSwHaptic').addEventListener('click',function(){" +
                 "    var isOn=this.classList.toggle('on');" +
@@ -538,6 +576,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(gateSafety);
+        if (clickSoundPool != null) {
+            try { clickSoundPool.release(); } catch (Throwable ignored) {}
+            clickSoundPool = null;
+        }
         if (updateDialog != null) { updateDialog.dispose(); updateDialog = null; }
         super.onDestroy();
     }

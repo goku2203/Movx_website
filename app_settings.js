@@ -14,9 +14,6 @@
   var BYE_SEEN_KEY = 'gs_xmas_bye_2027_seen';
   var TAP_SOUND_STYLE = 'pop';
 
-  // Exact IST Cutoffs:
-  // Jan 1, 2027 00:00 IST (Farewell Popup Start) = Dec 31, 2026 18:30 UTC
-  // Jan 5, 2027 00:00 IST (Auto-Remove Christmas) = Jan 4, 2027 18:30 UTC
   var XMAS_WARN_TS = Date.UTC(2026, 11, 31, 18, 30, 0);
   var XMAS_END_TS  = Date.UTC(2027, 0, 4, 18, 30, 0);
   var NOW_TS = Date.now();
@@ -30,7 +27,6 @@
   function getPref(k, def) { try { var v = localStorage.getItem(k); return v == null ? def : v === '1'; } catch (e) { return def; } }
   function setPref(k, on) { try { localStorage.setItem(k, on ? '1' : '0'); } catch (e) {} }
 
-  // Offline crisp click sound (zero external URLs) + soft vibration for App bottom 4 tabs & top Search/Donate/Settings
   function playTapSound() {
     try {
       var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -44,23 +40,23 @@
         osc.type = 'sine';
         osc.frequency.setValueAtTime(1180, now);
         osc.frequency.exponentialRampToValueAtTime(540, now + 0.055);
-        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.setValueAtTime(0.14, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
         osc.connect(gain); gain.connect(audioCtx.destination);
         osc.start(now); osc.stop(now + 0.065);
       } else if (TAP_SOUND_STYLE === 'tap') {
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(120, now + 0.032);
-        gain.gain.setValueAtTime(0.14, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.035);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
         osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 0.04);
+        osc.start(now); osc.stop(now + 0.045);
       } else {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(760, now);
-        osc.frequency.exponentialRampToValueAtTime(280, now + 0.045);
-        gain.gain.setValueAtTime(0.13, now);
+        osc.frequency.exponentialRampToValueAtTime(260, now + 0.045);
+        gain.gain.setValueAtTime(0.15, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
         osc.connect(gain); gain.connect(audioCtx.destination);
         osc.start(now); osc.stop(now + 0.055);
@@ -69,16 +65,18 @@
   }
 
   function triggerTapFeedback() {
-    if (window.__gsNativeTouchWired) return;
-    if (!getPref(HAPTIC_KEY, true)) return;
-    playTapSound();
+    var enabled = (window.GokuApp && typeof window.GokuApp.isHapticEnabled === 'function')
+      ? !!window.GokuApp.isHapticEnabled()
+      : getPref(HAPTIC_KEY, true);
+    if (!enabled) return;
     try {
       if (window.GokuApp && typeof window.GokuApp.hapticClick === 'function') {
         window.GokuApp.hapticClick();
-      } else if (navigator.vibrate) {
-        navigator.vibrate(20);
+        return;
       }
     } catch (e) {}
+    playTapSound();
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
   }
 
   document.addEventListener('click', function (e) {
@@ -87,7 +85,6 @@
     if (hit) triggerTapFeedback();
   }, true);
 
-  // Load live renderApiUrl, custom promo prices & UPI config from site_config.json / /api/config
   function syncRemoteConfig() {
     var apply = function (c) {
       if (!c) return;
@@ -111,7 +108,6 @@
   }
   syncRemoteConfig();
 
-  // Compress uploaded image to compact JPEG data URL for fast Telegram delivery
   function compressImageFile(file, cb) {
     if (!file) return cb('');
     var reader = new FileReader();
@@ -132,7 +128,6 @@
     reader.readAsDataURL(file);
   }
 
-  // Inject App-Only Settings & Conditional Christmas Styles
   var css = document.createElement('style');
   css.id = 'gs-app-xmas-settings-css';
   css.textContent =
@@ -210,7 +205,6 @@
     'html[data-theme=light] #gsStepOk div[style*="#fbbf24"]{color:#c2410c!important}';
   document.head.appendChild(css);
 
-  // Christmas Farewell Popup (Jan 1-4, 2027 — before auto-removal on Jan 5, 2027)
   function showXmasFarewellPopup() {
     if (!SHOW_XMAS_BYE) return;
     try { if (localStorage.getItem(BYE_SEEN_KEY) === '1') return; } catch (e) {}
@@ -221,7 +215,7 @@
         '<button type="button" class="gs-set-x" style="position:absolute;top:12px;right:12px" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>' +
         '<div style="width:54px;height:54px;margin:0 auto 12px;border-radius:16px;background:linear-gradient(135deg,#e50914,#10b981);display:flex;align-items:center;justify-content:center;font-size:26px">🎄</div>' +
         '<h3 style="font-size:17px;font-weight:800;margin:0 0 8px">Christmas Edition Ending Soon!</h3>' +
-        '<p style="font-size:12.5px;opacity:.82;line-height:1.55;margin:0 0 16px">Thank you for celebrating with <b>GokuStark</b>! Our festive snow & lights theme will automatically switch back to the classic GokuStark look on <b>January 5, 2027</b>.</p>' +
+        '<p style="font-size:12.5px;opacity:.82;line-height:1.55;margin:0 0 16px">Thank you for celebrating with <b>GokuStark</b>! Our festive snow &amp; lights theme will automatically switch back to the classic GokuStark look on <b>January 5, 2027</b>.</p>' +
         '<button type="button" class="btn btn-red wide" id="gsXmasByeClose" style="width:100%"><span>Close</span></button>' +
       '</div>';
     function closeBye() {
@@ -236,7 +230,6 @@
     requestAnimationFrame(function () { ov.classList.add('in'); });
   }
 
-  // Christmas Snowfall & Fairy Lights (Auto-removed on Jan 5, 2027 -> reverts to classic GokuStark)
   function initSnow() {
     if (!IS_XMAS_ACTIVE) {
       document.documentElement.classList.add('gs-no-snow');
@@ -271,17 +264,15 @@
           return;
         }
         ctx.clearRect(0, 0, W, H);
-        if (true) {
-          ctx.fillStyle = 'rgba(255,255,255,0.78)';
-          for (var i = 0; i < flakes.length; i++) {
-            var f = flakes[i];
-            f.y += f.s;
-            f.x += Math.sin(f.d += 0.014) * 0.45;
-            if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
-            ctx.beginPath();
-            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-            ctx.fill();
-          }
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        for (var i = 0; i < flakes.length; i++) {
+          var f = flakes[i];
+          f.y += f.s;
+          f.x += Math.sin(f.d += 0.014) * 0.45;
+          if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
         }
         requestAnimationFrame(draw);
       })();
@@ -305,7 +296,6 @@
     setTimeout(showXmasFarewellPopup, 1400);
   }
 
-  // Open 2-Step Promotion Booking Sheet
   function openPromoSheet() {
     var ov = document.createElement('div');
     ov.className = 'gs-set-ov';
@@ -318,11 +308,11 @@
     ov.innerHTML =
       '<div class="gs-set-card" role="dialog" aria-modal="true">' +
         '<div class="gs-set-head"><h3><i class="fa-solid fa-bullhorn" style="color:#fbbf24"></i> Promote With Us</h3><button type="button" class="gs-set-x"><i class="fa-solid fa-xmark"></i></button></div>' +
-        '<div class="gs-steps" id="gsStepBar"><div class="gs-step on" id="gsInd1">Step 1 • Plan & Details</div><div class="gs-step" id="gsInd2">Step 2 • Pay & Proof</div></div>' +
+        '<div class="gs-steps" id="gsStepBar"><div class="gs-step on" id="gsInd1">Step 1 • Plan &amp; Details</div><div class="gs-step" id="gsInd2">Step 2 • Pay &amp; Proof</div></div>' +
         '<div id="gsPErr" class="gs-err"></div>' +
 
         '<div id="gsStep1">' +
-          '<div class="gs-promo-info"><b style="color:#fbbf24">🚀 Promote in 2 High-Visibility Spots!</b><br/>Your ad displays on <b>1) Home Screen Spotlight</b> & <b>2) Movie Page (Right Above Download Button)</b> across Android App, Mobile & PC. ' + (IS_XMAS_ACTIVE ? 'Pick a 🎄 Christmas Offer plan' : 'Select your plan & format') + ' & tap <b>Next</b>.</div>' +
+          '<div class="gs-promo-info"><b style="color:#fbbf24">🚀 Promote in 2 High-Visibility Spots!</b><br/>Your ad displays on <b>1) Home Screen Spotlight</b> &amp; <b>2) Movie Page (Right Above Download Button)</b> across Android App, Mobile &amp; PC. ' + (IS_XMAS_ACTIVE ? 'Pick a 🎄 Christmas Offer plan' : 'Select your plan &amp; format') + ' &amp; tap <b>Next</b>.</div>' +
           '<div style="font-size:11.5px;font-weight:700;opacity:.8">1. Choose Duration Plan:</div>' +
           '<div class="gs-plans">' +
             '<button type="button" class="gs-plan on' + xCls + '" data-name="1 Day" data-price="' + p1 + '" data-old="' + o1 + '">' + xTag + '1 Day<br/><small>' + (o1 ? '<s class="gs-old-p">' + o1 + '</s>' : '') + '<b>' + p1 + '</b></small></button>' +
@@ -338,4 +328,288 @@
           '</div>' +
           '<input id="gsPTitle" class="gs-inp" placeholder="Brand / Channel / Ad Title *" maxlength="120" />' +
           '<input id="gsPLink" class="gs-inp" placeholder="Target Link (Telegram / Website / Instagram)" maxlength="250" />' +
-          '<textarea id="gsPMsg" class="gs-inp" rows="2" placeholder="Ad Text / Short Message *" maxlength="300">
+          '<textarea id="gsPMsg" class="gs-inp" rows="2" placeholder="Ad Text / Short Message *" maxlength="300"></textarea>' +
+          '<div id="gsPImgWrap" style="display:none"><label style="font-size:11px;font-weight:700;color:#fbbf24;display:block;margin-bottom:4px">🖼️ Attach Ad Banner Image (Optional):</label><input id="gsPAdImg" type="file" accept="image/*" class="gs-inp" /></div>' +
+          '<div id="gsPVidWrap" style="display:none"><input id="gsPVidUrl" class="gs-inp" placeholder="🎬 Video URL or Telegram Video Link *" maxlength="300" /></div>' +
+          '<div id="gsPOtherWrap" style="display:none"><input id="gsPOther" class="gs-inp" placeholder="➕ Describe your custom format *" maxlength="120" /></div>' +
+          '<input id="gsPContact" class="gs-inp" placeholder="Your Telegram @username or Phone *" maxlength="80" />' +
+          '<button type="button" id="gsPNext" class="btn btn-red wide" style="width:100%"><span>Next</span><i class="fa-solid fa-arrow-right"></i></button>' +
+        '</div>' +
+
+        '<div id="gsStep2" style="display:none">' +
+          '<div class="gs-sum-box">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:10.5px;font-weight:800;color:#fbbf24;text-transform:uppercase">Selected Plan</span><b id="gsSumPrice" style="font-size:16px;color:#34d399"></b></div>' +
+            '<div id="gsSumPlan" style="font-weight:800;margin-top:3px"></div>' +
+            '<div id="gsSumTitle" style="font-size:12px;opacity:.8;margin-top:2px"></div>' +
+          '</div>' +
+          '<div class="gs-pay-box">' +
+            '<div style="font-size:12px;font-weight:700;margin-bottom:8px">Complete payment via UPI (GPay / PhonePe / Paytm)</div>' +
+            '<button type="button" id="gsPayNow" class="btn btn-green wide" style="width:100%"><i class="fa-solid fa-indian-rupee-sign"></i><span id="gsPayLbl">Pay Now &amp; Confirm</span></button>' +
+            '<div id="gsPayDone" style="display:none;margin-top:8px;font-size:12px;font-weight:700;color:#34d399">✅ Payment Confirmed! Now attach payment screenshot below 👇</div>' +
+          '</div>' +
+          '<div id="gsProofBox" class="gs-proof-box" style="display:none">' +
+            '<label style="font-size:12px;font-weight:700;color:#7dd3fc;display:block;margin-bottom:6px"><i class="fa-solid fa-paperclip"></i> Attach Payment Screenshot *</label>' +
+            '<input id="gsProofInput" type="file" accept="image/*" class="gs-inp" style="margin-bottom:6px" />' +
+            '<div id="gsProofPrev" style="display:none;align-items:center;gap:8px;padding:6px;border-radius:10px;background:rgba(0,0,0,.35)"><img id="gsProofThumb" style="width:42px;height:42px;border-radius:8px;object-fit:cover" /><span id="gsProofName" style="font-size:11.5px;color:#34d399;font-weight:700"></span></div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">' +
+            '<button type="button" id="gsPBack" class="gs-set-act" style="padding:12px"><i class="fa-solid fa-arrow-left"></i> Back</button>' +
+            '<button type="button" id="gsPSend" class="btn btn-red" style="width:100%"><i class="fa-solid fa-paper-plane"></i><span>Submit</span></button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div id="gsStepOk" style="display:none;text-align:center;padding:18px 6px">' +
+          '<div style="width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:linear-gradient(135deg,#059669,#10b981);display:flex;align-items:center;justify-content:center;color:#fff;font-size:28px;animation:gsPop .45s ease forwards"><i class="fa-solid fa-check"></i></div>' +
+          '<h3 style="font-size:18px;font-weight:800;margin:0 0 6px">Promotion Submitted!</h3>' +
+          '<p style="font-size:12.5px;opacity:.82;line-height:1.5;margin:0 0 14px">Your ad details &amp; payment screenshot have been sent to Admin on Telegram for verification.</p>' +
+          '<div style="font-size:11.5px;font-weight:700;color:#fbbf24;margin-bottom:6px">Returning to Home in <span id="gsSecLeft">3</span>s…</div>' +
+          '<div style="width:100%;height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden"><div id="gsShrinkBar" class="gs-shrink-bar"></div></div>' +
+        '</div>' +
+      '</div>';
+
+    function showErr(m) { var e = ov.querySelector('#gsPErr'); e.textContent = m || ''; e.style.display = m ? 'block' : 'none'; }
+    function closeP() { clearInterval(closeInt); ov.classList.remove('in'); document.body.classList.remove('lock'); setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 280); }
+    ov.querySelector('.gs-set-x').addEventListener('click', closeP);
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeP(); });
+
+    ov.querySelectorAll('.gs-plan').forEach(function (b) {
+      b.addEventListener('click', function () {
+        ov.querySelectorAll('.gs-plan').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on'); selPlanName = b.dataset.name; selPlanPrice = b.dataset.price; selPlanOld = b.dataset.old || '';
+      });
+    });
+    ov.querySelectorAll('.gs-fmt').forEach(function (b) {
+      b.addEventListener('click', function () {
+        ov.querySelectorAll('.gs-fmt').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on'); selFmt = b.dataset.f;
+        ov.querySelector('#gsPImgWrap').style.display = selFmt === 'Image' ? 'block' : 'none';
+        ov.querySelector('#gsPVidWrap').style.display = selFmt === 'Video' ? 'block' : 'none';
+        ov.querySelector('#gsPOtherWrap').style.display = selFmt === 'Other' ? 'block' : 'none';
+      });
+    });
+    ov.querySelector('#gsPAdImg').addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      if (f) compressImageFile(f, function (b64) { adImgBase64 = b64; });
+    });
+    ov.querySelector('#gsProofInput').addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      showErr('');
+      ov.querySelector('#gsProofName').textContent = f.name;
+      compressImageFile(f, function (b64) {
+        proofBase64 = b64;
+        ov.querySelector('#gsProofThumb').src = b64;
+        ov.querySelector('#gsProofPrev').style.display = 'flex';
+      });
+    });
+
+    ov.querySelector('#gsPNext').addEventListener('click', function () {
+      var title = (ov.querySelector('#gsPTitle').value || '').trim();
+      var contact = (ov.querySelector('#gsPContact').value || '').trim();
+      if (!title || !contact) return showErr('Please enter Ad Title & your Telegram/Phone contact.');
+      showErr('');
+      ov.querySelector('#gsSumPrice').textContent = selPlanPrice;
+      ov.querySelector('#gsSumPlan').textContent = selPlanName + ' • ' + selFmt;
+      ov.querySelector('#gsSumTitle').textContent = 'Title: ' + title;
+      ov.querySelector('#gsPayLbl').textContent = 'Pay ' + selPlanPrice + ' Now & Confirm';
+      ov.querySelector('#gsStep1').style.display = 'none';
+      ov.querySelector('#gsStep2').style.display = 'block';
+      ov.querySelector('#gsInd1').className = 'gs-step done';
+      ov.querySelector('#gsInd2').className = 'gs-step on';
+    });
+
+    ov.querySelector('#gsPBack').addEventListener('click', function () {
+      showErr('');
+      ov.querySelector('#gsStep2').style.display = 'none';
+      ov.querySelector('#gsStep1').style.display = 'block';
+      ov.querySelector('#gsInd1').className = 'gs-step on';
+      ov.querySelector('#gsInd2').className = 'gs-step';
+    });
+
+    ov.querySelector('#gsPayNow').addEventListener('click', function () {
+      payConfirmed = true;
+      showErr('');
+      ov.querySelector('#gsPayDone').style.display = 'block';
+      ov.querySelector('#gsProofBox').style.display = 'block';
+      var amt = (selPlanPrice || '').replace(/[^0-9.]/g, '');
+      if (payCfg.upi && payCfg.upi.indexOf('@') > -1) {
+        var upiUrl = 'upi://pay?pa=' + encodeURIComponent(payCfg.upi) + '&pn=' + encodeURIComponent(payCfg.name || 'GokuStark') + '&tn=' + encodeURIComponent('Promo ' + selPlanName) + '&cu=INR' + (amt ? '&am=' + amt : '');
+        try { window.location.href = upiUrl; } catch (e) {}
+      }
+    });
+
+    ov.querySelector('#gsPSend').addEventListener('click', function () {
+      if (!payConfirmed) return showErr('Please tap Pay Now & Confirm first.');
+      if (!proofBase64) return showErr('Please attach your Payment Screenshot.');
+      showErr('');
+      var btn = ov.querySelector('#gsPSend');
+      btn.disabled = true;
+      btn.querySelector('span').textContent = 'Sending…';
+      var title = (ov.querySelector('#gsPTitle').value || '').trim();
+      var contact = (ov.querySelector('#gsPContact').value || '').trim();
+      var link = (ov.querySelector('#gsPLink').value || '').trim();
+      var msg = (ov.querySelector('#gsPMsg').value || '').trim();
+      var vid = (ov.querySelector('#gsPVidUrl').value || '').trim();
+      var other = (ov.querySelector('#gsPOther').value || '').trim();
+      var fmtInfo = selFmt === 'Other' && other ? ('Other: ' + other) : selFmt;
+      var details = 'Format: ' + fmtInfo + (msg ? ' | Text: ' + msg : '') + (link ? ' | Link: ' + link : '') + (vid ? ' | Video: ' + vid : '');
+
+      fetch(API + '/api/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'promotion',
+          title: '[' + selPlanName + ' • ' + selPlanPrice + '] ' + title,
+          details: details,
+          contact: contact,
+          screenshot: proofBase64,
+          ad_image: adImgBase64,
+          plan_name: selPlanName,
+          plan_price: selPlanPrice,
+          plan_old_price: IS_XMAS_ACTIVE ? selPlanOld : '',
+          ad_format: fmtInfo,
+          ad_title: title,
+          ad_text: msg,
+          ad_link: link,
+          ad_video: vid
+        })
+      }).then(function () {
+        ov.querySelector('#gsStep2').style.display = 'none';
+        ov.querySelector('#gsStepBar').style.display = 'none';
+        ov.querySelector('#gsStepOk').style.display = 'block';
+        var sec = 3;
+        closeInt = setInterval(function () {
+          sec--;
+          if (sec > 0) { var el = ov.querySelector('#gsSecLeft'); if (el) el.textContent = sec; }
+          else { clearInterval(closeInt); closeP(); location.hash = '#/'; }
+        }, 1000);
+      }).catch(function () {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = 'Submit';
+        showErr('Network error. Please try again.');
+      });
+    });
+
+    document.body.classList.add('lock');
+    document.body.appendChild(ov);
+    requestAnimationFrame(function () { ov.classList.add('in'); });
+  }
+
+  function openSettings() {
+    var notifOn = (window.GokuApp && typeof window.GokuApp.isNotifyEnabled === 'function') ? !!window.GokuApp.isNotifyEnabled() : getPref(NOTIF_KEY, true);
+    var hapticOn = (window.GokuApp && typeof window.GokuApp.isHapticEnabled === 'function') ? !!window.GokuApp.isHapticEnabled() : getPref(HAPTIC_KEY, true);
+    var isDark = document.documentElement.dataset.theme !== 'light';
+    var snowOn = !document.documentElement.classList.contains('gs-no-snow');
+    var xmasToggleHtml = IS_XMAS_ACTIVE
+      ? '<div class="gs-set-row"><div><b>❄️ Christmas Snow Effect</b><small>Animated falling snow &amp; festive lights</small></div><div class="gs-sw ' + (snowOn ? 'on' : '') + '" id="gsSwSnow"></div></div>'
+      : '';
+    var footTxt = IS_XMAS_ACTIVE ? 'GokuStark App • 🎄 Merry Christmas Edition' : 'GokuStark App • 4K &amp; HD Movies';
+
+    var ov = document.createElement('div');
+    ov.className = 'gs-set-ov';
+    ov.innerHTML =
+      '<div class="gs-set-card" role="dialog" aria-modal="true">' +
+        '<div class="gs-set-head"><h3><i class="fa-solid fa-gear" style="color:#ff6a3d"></i> App Settings</h3><button type="button" class="gs-set-x"><i class="fa-solid fa-xmark"></i></button></div>' +
+        '<div class="gs-set-row"><div><b>🔔 New Movie Notifications</b><small>Get alerted when new movies are added</small></div><div class="gs-sw ' + (notifOn ? 'on' : '') + '" id="gsSwNotif"></div></div>' +
+        '<div class="gs-set-row"><div><b>🔊 Touch Sound &amp; Vibrate</b><small>Click sound &amp; soft vibration on tabs &amp; top icons</small></div><div class="gs-sw ' + (hapticOn ? 'on' : '') + '" id="gsSwHaptic"></div></div>' +
+        '<div class="gs-set-row"><div><b>🌙 Dark Theme</b><small>Switch between Dark &amp; Light look</small></div><div class="gs-sw ' + (isDark ? 'on' : '') + '" id="gsSwTheme"></div></div>' +
+        xmasToggleHtml +
+        '<button type="button" class="gs-set-act gs-set-promo" id="gsActPromo"><i class="fa-solid fa-bullhorn"></i> Promote With Us</button>' +
+        '<div class="gs-set-actions">' +
+          '<button type="button" class="gs-set-act" id="gsActReq"><i class="fa-solid fa-paper-plane" style="color:#ff6a3d"></i> Request / Report</button>' +
+          '<button type="button" class="gs-set-act" id="gsActCache"><i class="fa-solid fa-broom" style="color:#10b981"></i> Clear Cache</button>' +
+        '</div>' +
+        '<button type="button" class="gs-set-act gs-set-share" id="gsActShare"><i class="fa-solid fa-share-nodes" style="color:#38bdf8"></i> Share App</button>' +
+        '<div class="gs-set-foot">' + footTxt + '</div>' +
+      '</div>';
+
+    function closeSettings() { ov.classList.remove('in'); document.body.classList.remove('lock'); setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 280); }
+    ov.querySelector('.gs-set-x').addEventListener('click', closeSettings);
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeSettings(); });
+
+    ov.querySelector('#gsSwNotif').addEventListener('click', function () {
+      var on = this.classList.toggle('on');
+      setPref(NOTIF_KEY, on);
+      if (window.GokuApp && typeof window.GokuApp.setNotifyEnabled === 'function') {
+        try { window.GokuApp.setNotifyEnabled(on); } catch (e) {}
+      }
+    });
+    ov.querySelector('#gsSwHaptic').addEventListener('click', function () {
+      var on = this.classList.toggle('on');
+      setPref(HAPTIC_KEY, on);
+      if (window.GokuApp && typeof window.GokuApp.setHapticEnabled === 'function') {
+        try { window.GokuApp.setHapticEnabled(on); } catch (e) {}
+      }
+      if (on) triggerTapFeedback();
+    });
+    ov.querySelector('#gsSwTheme').addEventListener('click', function () {
+      this.classList.toggle('on');
+      var tBtn = document.querySelector('[data-act="theme"]');
+      if (tBtn) tBtn.click();
+    });
+    var swSnow = ov.querySelector('#gsSwSnow');
+    if (swSnow) {
+      swSnow.addEventListener('click', function () {
+        var on = this.classList.toggle('on');
+        setPref(SNOW_KEY, on);
+        document.documentElement.classList.toggle('gs-no-snow', !on);
+      });
+    }
+    ov.querySelector('#gsActPromo').addEventListener('click', function () { closeSettings(); setTimeout(openPromoSheet, 180); });
+    ov.querySelector('#gsActReq').addEventListener('click', function () { closeSettings(); location.hash = '#/request'; });
+    ov.querySelector('#gsActCache').addEventListener('click', function () {
+      try { localStorage.removeItem('gs_app_movies_v1'); } catch (e) {}
+      closeSettings();
+      location.reload();
+    });
+    ov.querySelector('#gsActShare').addEventListener('click', function () {
+      var apkUrl = 'https://github.com/goku2203/movx_website/releases/latest/download/GokuStark.apk';
+      var shareTitle = 'GokuStark — 4K & HD Movies App';
+      var shareText = '🎬 GokuStark — Free 4K & HD Movies App!\n⚡ Fast Telegram downloads & latest releases.\n📲 Download App: ' + apkUrl;
+      if (window.GokuApp && typeof window.GokuApp.shareApp === 'function') {
+        try { window.GokuApp.shareApp(shareTitle, shareText); closeSettings(); return; } catch (e) {}
+      }
+      if (navigator.share) {
+        navigator.share({ title: shareTitle, text: '🎬 GokuStark — Free 4K & HD Movies App! ⚡ Fast Telegram downloads & latest releases.', url: apkUrl }).catch(function () {});
+        closeSettings();
+        return;
+      }
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = shareText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+      closeSettings();
+    });
+
+    document.body.classList.add('lock');
+    document.body.appendChild(ov);
+    requestAnimationFrame(function () { ov.classList.add('in'); });
+  }
+
+  function mountSettingsBtn() {
+    var themeBtn = document.querySelector('#topbar [data-act="theme"]');
+    if (!themeBtn || document.getElementById('gsSettingsBtn')) return;
+    var btn = document.createElement('button');
+    btn.id = 'gsSettingsBtn';
+    btn.type = 'button';
+    btn.className = 'icon-btn';
+    btn.setAttribute('aria-label', 'App Settings');
+    btn.innerHTML = '<i class="fa-solid fa-gear"></i>';
+    btn.addEventListener('click', openSettings);
+    themeBtn.parentNode.insertBefore(btn, themeBtn.nextSibling);
+  }
+
+  function bootAppSettings() {
+    initSnow();
+    mountSettingsBtn();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootAppSettings);
+  else bootAppSettings();
+})();
