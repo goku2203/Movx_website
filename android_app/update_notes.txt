@@ -1,4 +1,4 @@
+🔊 𝗧𝗼𝘂𝗰𝗵 𝗦𝗼𝘂𝗻𝗱 & 𝗩𝗶𝗯𝗿𝗮𝘁𝗲: Crisp click sound + soft haptic on tabs & top icons (Settings toggle)
 🚀 𝗔𝘂𝘁𝗼 𝗦𝗲𝗿𝘃𝗲𝗿 𝗦𝘄𝗶𝘁𝗰𝗵: Seamless auto-reconnect if server changes (zero reinstall)
 ⬆️ 𝗜𝗻-𝗔𝗽𝗽 𝗨𝗽𝗱𝗮𝘁𝗲 𝗙𝗶𝘅: Reliable automatic update popup inside the app
 🔐 𝗘𝗻𝗵𝗮𝗻𝗰𝗲𝗱 𝗔𝗽𝗽 𝗦𝗲𝗰𝘂𝗿𝗶𝘁𝘆: Secured release signing & stability improvements
-⚡ 𝗦𝗺𝗼𝗼𝘁𝗵 𝗣𝗲𝗿𝗳𝗼𝗿𝗺𝗮𝗻𝗰𝗲: Faster startup & Render safeguard fixes
