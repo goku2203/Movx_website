@@ -12,7 +12,7 @@
   var NOTIF_KEY = 'gs_notif_enabled_v1';
   var HAPTIC_KEY = 'gs_haptic_sound_v1';
   var BYE_SEEN_KEY = 'gs_xmas_bye_2027_seen';
-  var TAP_SOUND_STYLE = 'pop';
+  var TAP_SOUND_STYLE = 'glass';
 
   var XMAS_WARN_TS = Date.UTC(2026, 11, 31, 18, 30, 0);
   var XMAS_END_TS  = Date.UTC(2027, 0, 4, 18, 30, 0);

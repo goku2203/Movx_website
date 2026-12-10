@@ -307,7 +307,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.addJavascriptInterface(new AppBridge(), "GokuApp");
-        initClickSoundPool("pop");
+        initClickSoundPool("glass");
 
         int deepMovieId = getIntent().getIntExtra("open_movie_id", 0);
         String startUrl = deepMovieId > 0 ? (siteUrl + "/#/movie/" + deepMovieId) : siteUrl;
