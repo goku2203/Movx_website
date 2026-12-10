@@ -198,6 +198,14 @@ jobs:
             echo "GokuStark v${{ steps.pkg.outputs.version_name }}" > release_notes.txt
             NOTES_FILE="release_notes.txt"
           fi
+          if gh release view "latest-apk" >/dev/null 2>&1; then
+            gh release upload "latest-apk" GokuStark.apk update.json --clobber
+            gh release edit "latest-apk" --notes-file "$NOTES_FILE"
+          else
+            gh release create "latest-apk" GokuStark.apk update.json \
+              --title "GokuStark Latest APK" \
+              --notes-file "$NOTES_FILE"
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" GokuStark.apk update.json --clobber
             gh release edit "$TAG" --notes-file "$NOTES_FILE" --latest
