@@ -70,6 +70,16 @@ public class MainActivity extends AppCompatActivity {
             getSharedPreferences("gs_app_prefs", MODE_PRIVATE).edit().putBoolean("notify_enabled", enabled).apply();
         }
 
+        /** Native soft haptic tap for App bottom 4 tabs & top bar icons (zero extra permissions) */
+        @JavascriptInterface
+        public void hapticClick() {
+            runOnUiThread(() -> {
+                if (webView != null) {
+                    webView.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                }
+            });
+        }
+
         @JavascriptInterface
         public void downloadMovie(String url) {
             if (url == null || url.trim().isEmpty()) return;
