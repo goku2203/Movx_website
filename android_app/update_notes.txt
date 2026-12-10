@@ -1,4 +1,4 @@
-🔥 𝗧𝗼𝗽 𝗧𝗿𝗲𝗻𝗱𝗶𝗻𝗴 𝗯𝘆 𝗖𝗹𝗶𝗰𝗸𝘀: Hero posters now rank by most poster clicks (views)
-🎬 𝗦𝘆𝗻𝗰𝗲𝗱 𝗛𝗲𝗿𝗼 𝗘𝗳𝗳𝗲𝗰𝘁𝘀: Smooth poster effect synced with side-slide transition
-🛡️ 𝗔𝗽𝗽 𝗦𝘁𝗮𝗿𝘁𝘂𝗽 𝗦𝗮𝗳𝗲𝗴𝘂𝗮𝗿𝗱: Clean dark loader & Render page protection
-⚡ 𝟯-𝗗𝗮𝘆 𝗣𝗿𝗼𝗺𝗼 & 𝗙𝗶𝘅𝗲𝘀: Updated 3-Day plan, /del_promotion & bug fixes
+🚀 𝗔𝘂𝘁𝗼 𝗦𝗲𝗿𝘃𝗲𝗿 𝗦𝘄𝗶𝘁𝗰𝗵: Seamless auto-reconnect if server changes (zero reinstall)
+⬆️ 𝗜𝗻-𝗔𝗽𝗽 𝗨𝗽𝗱𝗮𝘁𝗲 𝗙𝗶𝘅: Reliable automatic update popup inside the app
+🔐 𝗘𝗻𝗵𝗮𝗻𝗰𝗲𝗱 𝗔𝗽𝗽 𝗦𝗲𝗰𝘂𝗿𝗶𝘁𝘆: Secured release signing & stability improvements
+⚡ 𝗦𝗺𝗼𝗼𝘁𝗵 𝗣𝗲𝗿𝗳𝗼𝗿𝗺𝗮𝗻𝗰𝗲: Faster startup & Render safeguard fixes
