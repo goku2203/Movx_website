@@ -19,9 +19,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ============================================================================
-  # JOB 1A: PREPARE & UPLOAD WEBSITE ARTIFACT
-  # ============================================================================
   build-website:
     if: ${{ inputs.deploy_website == true }}
     runs-on: ubuntu-latest
@@ -50,9 +47,6 @@ jobs:
         with:
           path: "_site"
 
-  # ============================================================================
-  # JOB 1B: MANUAL WEBSITE DEPLOY (Separate job avoids GitHub artifact race bug)
-  # ============================================================================
   deploy-website:
     if: ${{ inputs.deploy_website == true }}
     needs: build-website
@@ -74,9 +68,6 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v5
 
-  # ============================================================================
-  # JOB 2: MANUAL ANDROID APK BUILD & RELEASE
-  # ============================================================================
   build-apk:
     if: ${{ inputs.build_apk == true }}
     runs-on: ubuntu-latest
@@ -93,16 +84,32 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      # Repo la gradlew (Gradle wrapper) illa, so Gradle-ah nammale install pannrom.
-      # AGP 8.3.2 ku Gradle 8.4+ venum -> 8.7 use panrom.
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
 
+      - name: Restore Signing Keystore from GitHub Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p android_app/keystore
+            echo "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > android_app/keystore/gokustark.jks
+            echo "Keystore restored securely from GitHub Secrets."
+          elif [ -f "android_app/keystore/gokustark.jks" ]; then
+            echo "Using repository keystore (move to GitHub Secrets and delete file from repo for full security)."
+          else
+            echo "ERROR: KEYSTORE_BASE64 secret is not set and keystore file not found!"
+            exit 1
+          fi
+
       - name: Build Release APK
         working-directory: android_app
-        # build.gradle "buildNumber" & "githubRepo" nu rendu property thaan padikkum
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }} -PgithubRepo=${{ github.repository }}
 
       - name: Prepare GokuStark.apk & update.json
@@ -126,7 +133,6 @@ jobs:
           v_code = int(run_num)
           v_name = f"1.{run_num}"
 
-          # Safely read versionCode & versionName from APK without bash pipefail issues
           android_home = os.environ.get("ANDROID_HOME") or "/usr/local/lib/android/sdk"
           aapt2_bins = sorted(glob.glob(os.path.join(android_home, "build-tools", "*", "aapt2")))
           if aapt2_bins:
