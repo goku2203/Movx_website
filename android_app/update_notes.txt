@@ -1,4 +1,4 @@
-🔊 𝗧𝗼𝘂𝗰𝗵 𝗦𝗼𝘂𝗻𝗱 & 𝗩𝗶𝗯𝗿𝗮𝘁𝗲: Native click sound + real vibration on tabs & top icons
-⚙️ 𝗦𝗲𝘁𝘁𝗶𝗻𝗴𝘀 𝗧𝗼𝗴𝗴𝗹𝗲: Turn Touch Sound & Vibrate ON/OFF anytime in App Settings
-🚀 𝗔𝘂𝘁𝗼 𝗦𝗲𝗿𝘃𝗲𝗿 𝗦𝘄𝗶𝘁𝗰𝗵: Seamless auto-reconnect if server changes (zero reinstall)
-🔐 𝗘𝗻𝗵𝗮𝗻𝗰𝗲𝗱 𝗔𝗽𝗽 𝗦𝗲𝗰𝘂𝗿𝗶𝘁𝘆: Secured release signing & stability improvements
+⚡ 𝗙𝗮𝘀𝘁𝗲𝗿 𝗟𝗼𝗮𝗱𝗶𝗻𝗴: Compressed data & smart caching for a smooth experience on App, Mobile & PC
+🚀 𝗤𝘂𝗶𝗰𝗸𝗲𝗿 𝗦𝘁𝗮𝗿𝘁: Server stays awake so the app opens without long waiting
+📤 𝗦𝗵𝗮𝗿𝗲 𝗔𝗽𝗽 𝗨𝗽𝗴𝗿𝗮𝗱𝗲: WhatsApp & social share message now includes the App link and Website link
+🔧 𝗦𝘁𝗮𝗯𝗶𝗹𝗶𝘁𝘆: Lighter server load and quicker movie list refresh
