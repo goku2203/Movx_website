@@ -2,9 +2,6 @@ plugins {
     id 'com.android.application'
 }
 
-// GitHub Actions passes these two values (see .github/workflows/build-apk.yml):
-//   buildNumber = run number  -> versionCode goes up on every build, so Android treats it as an UPDATE
-//   githubRepo  = owner/repo  -> the app looks here for the newest APK (update.json)
 def buildNum = (project.findProperty("buildNumber") ?: "2").toInteger()
 def ghRepo   = (project.findProperty("githubRepo") ?: "").toString()
 
@@ -21,14 +18,13 @@ android {
         resValue "string", "github_repo", ghRepo
     }
 
-    // SAME signing key for every build -> users can update over the old app (no "App not installed" error).
-    // Keep keystore/gokustark.jks safe & backed up. If it is lost / changed, users must uninstall + reinstall once.
+    // Credentials are read securely from GitHub Actions Secrets (never hardcoded in public repo).
     signingConfigs {
         gokustark {
             storeFile file("../keystore/gokustark.jks")
-            storePassword "gokustark2203"
-            keyAlias "gokustark"
-            keyPassword "gokustark2203"
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
+            keyAlias System.getenv("KEY_ALIAS") ?: ""
+            keyPassword System.getenv("KEY_PASSWORD") ?: ""
         }
     }
 

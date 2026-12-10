@@ -70,7 +70,6 @@ public class MainActivity extends AppCompatActivity {
             getSharedPreferences("gs_app_prefs", MODE_PRIVATE).edit().putBoolean("notify_enabled", enabled).apply();
         }
 
-        /** Instant native download bridge called directly by the website Download button */
         @JavascriptInterface
         public void downloadMovie(String url) {
             if (url == null || url.trim().isEmpty()) return;
@@ -114,7 +113,6 @@ public class MainActivity extends AppCompatActivity {
         offlineView = findViewById(R.id.offlineView);
         Button retryBtn = findViewById(R.id.retryBtn);
 
-        // Style frosted glass orb for the app-only circle loader
         float d = getResources().getDisplayMetrics().density;
         GradientDrawable orbBg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -124,7 +122,6 @@ public class MainActivity extends AppCompatActivity {
         orbBg.setStroke((int) (1.2f * d), 0x4DFFFFFF);
         glassLoaderOrb.setBackground(orbBg);
 
-        // Hardware acceleration + smooth scrolling for Android App
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -194,7 +191,6 @@ public class MainActivity extends AppCompatActivity {
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
                 String path = uri.getPath() != null ? uri.getPath().toLowerCase() : "";
 
-                // Direct movie download link -> open browser chooser immediately (no WebView lag)
                 if (path.contains("/download/")) {
                     openDownloadInBrowser(url, null, null, null);
                     return true;
@@ -209,7 +205,6 @@ public class MainActivity extends AppCompatActivity {
                     return true;
                 }
 
-                // Never allow Render.com marketing homepage to open inside GokuStark App
                 if (host.equals("render.com") || host.endsWith(".render.com")) {
                     return true;
                 }
@@ -225,16 +220,15 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                // Detect Render waking-up / suspended interstitials and keep GokuStark dark loader cleanly over them
                 view.evaluateJavascript(
                         "(function(){var t=(document.body&&document.body.innerText||'').toLowerCase();" +
-                        "if(t.indexOf('service has been suspended')>-1)return 'SUSPENDED';" +
+                        "if(t.indexOf('service has been suspended')>-1||(t.trim()==='not found'&&location.hostname.indexOf('onrender.com')>-1))return 'SUSPENDED';" +
                         "if((t.indexOf('application loading')>-1&&t.indexOf('service waking up')>-1)||t.indexOf('start building on render today')>-1)return 'WAKING';" +
                         "return 'OK';})()",
                         val -> {
                             if (val != null && val.contains("SUSPENDED")) {
-                                setGlassLoader(false);
-                                offlineView.setVisibility(View.VISIBLE);
+                                if (webView != null) webView.setVisibility(View.INVISIBLE);
+                                setGlassLoader(true);
                                 refreshRenderUrlFromGitHub(true);
                             } else if (val != null && val.contains("WAKING")) {
                                 if (webView != null) webView.setVisibility(View.INVISIBLE);
@@ -257,6 +251,7 @@ public class MainActivity extends AppCompatActivity {
                 if (request.isForMainFrame()) {
                     setGlassLoader(false);
                     offlineView.setVisibility(View.VISIBLE);
+                    refreshRenderUrlFromGitHub(false);
                 }
             }
         });
@@ -268,7 +263,6 @@ public class MainActivity extends AppCompatActivity {
             offlineView.setVisibility(View.GONE);
             setGlassLoader(true);
             refreshRenderUrlFromGitHub(true);
-            webView.loadUrl(siteUrl);
         });
 
         webView.addJavascriptInterface(new AppBridge(), "GokuApp");
@@ -288,10 +282,10 @@ public class MainActivity extends AppCompatActivity {
         handler.postDelayed(gateSafety, 30000);
     }
 
-    /** Reads renderApiUrl from GitHub site_config.json so new Render accounts auto-connect without APK rebuild! */
-    private void refreshRenderUrlFromGitHub(boolean reloadIfSame) {
+    private void refreshRenderUrlFromGitHub(boolean fromErrorOrSuspended) {
         new Thread(() -> {
             java.net.HttpURLConnection c = null;
+            boolean jumped = false;
             try {
                 String repo = getString(R.string.github_repo).trim();
                 if (repo.isEmpty() || !repo.contains("/")) repo = "goku2203/movx_website";
@@ -300,29 +294,40 @@ public class MainActivity extends AppCompatActivity {
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
                 c.setUseCaches(false);
-                if (c.getResponseCode() != 200) return;
-                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                try (java.io.InputStream in = c.getInputStream()) {
-                    byte[] buf = new byte[4096];
-                    int n;
-                    while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-                }
-                org.json.JSONObject cfg = new org.json.JSONObject(bos.toString("UTF-8"));
-                String fresh = cfg.optString("renderApiUrl", "").trim().replaceAll("/+$", "");
-                if (fresh.startsWith("http://") || fresh.startsWith("https://")) {
-                    getSharedPreferences("gs_net", MODE_PRIVATE).edit().putString("live_render_url", fresh).apply();
-                    boolean changed = !fresh.equals(siteUrl);
-                    siteUrl = fresh;
-                    if (changed || reloadIfSame) {
-                        runOnUiThread(() -> {
-                            if (offlineView != null) offlineView.setVisibility(View.GONE);
-                            if (webView != null) webView.loadUrl(siteUrl);
-                        });
+                if (c.getResponseCode() == 200) {
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    try (java.io.InputStream in = c.getInputStream()) {
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                    }
+                    org.json.JSONObject cfg = new org.json.JSONObject(bos.toString("UTF-8"));
+                    String fresh = cfg.optString("renderApiUrl", "").trim().replaceAll("/+$", "");
+                    if (fresh.startsWith("http://") || fresh.startsWith("https://")) {
+                        getSharedPreferences("gs_net", MODE_PRIVATE).edit().putString("live_render_url", fresh).apply();
+                        boolean changed = !fresh.equals(siteUrl);
+                        siteUrl = fresh;
+                        if (changed) {
+                            jumped = true;
+                            runOnUiThread(() -> {
+                                if (offlineView != null) offlineView.setVisibility(View.GONE);
+                                if (webView != null) {
+                                    webView.setVisibility(View.VISIBLE);
+                                    webView.loadUrl(siteUrl);
+                                }
+                            });
+                        }
                     }
                 }
             } catch (Exception ignored) {
             } finally {
                 if (c != null) c.disconnect();
+            }
+            if (fromErrorOrSuspended && !jumped) {
+                runOnUiThread(() -> {
+                    setGlassLoader(false);
+                    if (offlineView != null) offlineView.setVisibility(View.VISIBLE);
+                });
             }
         }).start();
     }
