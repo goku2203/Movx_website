@@ -7,6 +7,8 @@ import html
 import base64
 import inspect
 import asyncio
+import gzip
+import hashlib
 
 # Fix for Python 3.14+: Ensure an active event loop exists before importing Pyrogram
 try:
@@ -1381,6 +1383,75 @@ CORS_HEADERS = {
     "Access-Control-Allow-Headers": "Content-Type",
 }
 
+# ------------------------------------------------------------------------------
+# RENDER FREE-PLAN SPEED HELPERS
+# gzip + ETag/304 + short in-memory cache => Website / PC / Mobile / App ellaathukkum
+# fast response, DB & CPU load romba kuraivu. (Download streaming-ku touch illa.)
+# ------------------------------------------------------------------------------
+_FAST_CACHE = {}
+_FAST_LOCK = None
+_FILE_CACHE = {}
+
+
+def _make_entry(body: bytes):
+    etag = '"' + hashlib.md5(body).hexdigest()[:24] + '"'
+    gz = gzip.compress(body, 6) if len(body) > 800 else b""
+    return body, gz, etag
+
+
+def _fast_response(request, entry, content_type, headers=None):
+    body, gz, etag = entry
+    h = dict(headers or {})
+    vary = h.get("Vary")
+    h["Vary"] = (vary + ", Accept-Encoding") if vary else "Accept-Encoding"
+    h["ETag"] = etag
+    inm = request.headers.get("If-None-Match", "")
+    if inm:
+        tags = [t.strip()[2:] if t.strip().startswith("W/") else t.strip() for t in inm.split(",")]
+        if etag in tags or "*" in tags:
+            return web.Response(status=304, headers=h)
+    if gz and "gzip" in request.headers.get("Accept-Encoding", "").lower():
+        h["Content-Encoding"] = "gzip"
+        return web.Response(body=gz, content_type=content_type, charset="utf-8", headers=h)
+    return web.Response(body=body, content_type=content_type, charset="utf-8", headers=h)
+
+
+async def _cached_payload(key, ttl, builder):
+    """Return (body, gzip_body, etag) for `key`; rebuild at most once per `ttl` seconds."""
+    global _FAST_LOCK
+    hit = _FAST_CACHE.get(key)
+    if hit and time.monotonic() - hit[0] < ttl:
+        return hit[1]
+    if _FAST_LOCK is None:
+        _FAST_LOCK = asyncio.Lock()
+    async with _FAST_LOCK:
+        hit = _FAST_CACHE.get(key)
+        if hit and time.monotonic() - hit[0] < ttl:
+            return hit[1]
+        try:
+            body = await builder()
+            entry = await asyncio.get_running_loop().run_in_executor(None, _make_entry, body)
+        except Exception:
+            if hit:  # DB hiccup => serve last good copy instead of failing
+                return hit[1]
+            raise
+        if len(_FAST_CACHE) > 64:
+            _FAST_CACHE.clear()
+        _FAST_CACHE[key] = (time.monotonic(), entry)
+        return entry
+
+
+def _load_file_entry(path):
+    st = os.stat(path)
+    sig = (st.st_mtime_ns, st.st_size)
+    hit = _FILE_CACHE.get(path)
+    if hit and hit[0] == sig:
+        return hit[1]
+    with open(path, "rb") as f:
+        entry = _make_entry(f.read())
+    _FILE_CACHE[path] = (sig, entry)
+    return entry
+
 
 def pick_site_file(request) -> str:
     view = request.query.get("view", "").lower()
@@ -1399,18 +1470,44 @@ async def handle_options(request):
 async def handle_home(request):
     name = pick_site_file(request)
     if name:
-        return web.FileResponse(name, headers=NO_CACHE_HTML)
+        return _fast_response(request, _load_file_entry(name), "text/html", NO_CACHE_HTML)
     return web.Response(text="GokuStark Server is Online! Upload mobile.html and pc.html.")
 
 
 async def handle_site_config(request):
-    return web.json_response(await get_site_config(), headers={**CORS_HEADERS, "Cache-Control": "no-cache"})
+    async def build():
+        return json.dumps(await get_site_config(), ensure_ascii=False, default=str).encode("utf-8")
+    entry = await _cached_payload(("config",), 10, build)
+    return _fast_response(request, entry, "application/json", {**CORS_HEADERS, "Cache-Control": "no-cache"})
 
 
 async def handle_app_settings_js(request):
     if os.path.exists("app_settings.js"):
-        return web.FileResponse("app_settings.js", headers={**CORS_HEADERS, "Cache-Control": "no-cache"})
+        return _fast_response(request, _load_file_entry("app_settings.js"), "application/javascript",
+                              {**CORS_HEADERS, "Cache-Control": "no-cache"})
     return web.Response(status=404, text="// app_settings.js not found")
+
+
+_KEEPALIVE_TASK = None
+
+
+async def _keep_alive_loop():
+    """Render free plan 15 min idle aana sleep aagum => 10 min-ku oru thadava self-ping."""
+    if os.environ.get("KEEP_ALIVE", "1") == "0":
+        return
+    base = (os.environ.get("RENDER_EXTERNAL_URL") or PUBLIC_DOMAIN or "").rstrip("/")
+    if not base.startswith("http") or "localhost" in base or "127.0.0.1" in base:
+        return
+    url = base + "/health"
+    await asyncio.sleep(90)
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25)) as sess:
+        while True:
+            try:
+                async with sess.get(url) as r:
+                    await r.read()
+            except Exception:
+                pass
+            await asyncio.sleep(600)
 
 
 async def handle_health_check(request):
@@ -1473,16 +1570,21 @@ async def handle_get_movies(request):
         except ValueError:
             return default
 
-    movies = await query_movies(
-        request.query.get("q", ""),
-        request.query.get("lang", ""),
-        request.query.get("genre", ""),
-        request.query.get("sort", "latest"),
-        limit=num("limit", 2000, 1, 5000),
-        skip=num("skip", 0, 0, 10 ** 6),
-    )
-    _normalize_download_urls(movies, _live_base_url(request))
-    return web.json_response(movies, headers={**CORS_HEADERS, "Cache-Control": "no-cache"})
+    q = request.query.get("q", "")
+    lang = request.query.get("lang", "")
+    genre = request.query.get("genre", "")
+    sort = request.query.get("sort", "latest")
+    limit = num("limit", 2000, 1, 5000)
+    skip = num("skip", 0, 0, 10 ** 6)
+    base_url = _live_base_url(request)
+
+    async def build():
+        movies = await query_movies(q, lang, genre, sort, limit=limit, skip=skip)
+        _normalize_download_urls(movies, base_url)
+        return json.dumps(movies, ensure_ascii=False, default=str).encode("utf-8")
+
+    entry = await _cached_payload(("movies", base_url, q, lang, genre, sort, limit, skip), 8, build)
+    return _fast_response(request, entry, "application/json", {**CORS_HEADERS, "Cache-Control": "no-cache"})
 
 
 async def handle_get_movie(request):
@@ -2103,6 +2205,9 @@ async def start_services():
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
     print(f"GokuStark API & High-Speed Stream Server running on port {port}")
+
+    global _KEEPALIVE_TASK
+    _KEEPALIVE_TASK = asyncio.create_task(_keep_alive_loop())
 
     await asyncio.Event().wait()
 

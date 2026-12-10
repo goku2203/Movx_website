@@ -22,6 +22,7 @@
 
   var promoPrices = { p1: '₹29', p2: '₹99', p7: '₹299', o1: '₹49', o2: '₹129', o7: '₹349' };
   var payCfg = { upi: '', name: 'Goku Stark' };
+  var shareWebsiteUrl = '';
   var audioCtx = null;
 
   function getPref(k, def) { try { var v = localStorage.getItem(k); return v == null ? def : v === '1'; } catch (e) { return def; } }
@@ -101,6 +102,7 @@
       if (c.promoOldPrice7Days) promoPrices.o7 = String(c.promoOldPrice7Days).trim();
       if (c.donateUpiId) payCfg.upi = String(c.donateUpiId).trim();
       if (c.donateName) payCfg.name = String(c.donateName).trim();
+      if (typeof c.shareWebsiteUrl === 'string' && /^https?:\/\//i.test(c.shareWebsiteUrl.trim())) shareWebsiteUrl = c.shareWebsiteUrl.trim();
     };
     fetch(API + '/api/config', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(apply).catch(function () {
       fetch('site_config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(apply).catch(function () {});
@@ -564,13 +566,14 @@
     });
     ov.querySelector('#gsActShare').addEventListener('click', function () {
       var apkUrl = 'https://github.com/goku2203/movx_website/releases/latest/download/GokuStark.apk';
+      var webUrl = shareWebsiteUrl || API;
       var shareTitle = 'GokuStark — 4K & HD Movies App';
-      var shareText = '🎬 GokuStark — Free 4K & HD Movies App!\n⚡ Fast Telegram downloads & latest releases.\n📲 Download App: ' + apkUrl;
+      var shareText = '🎬 GokuStark — Free 4K & HD Movies App!\n⚡ Fast Telegram downloads & latest releases.\n📲 Download App: ' + apkUrl + '\n🌐 Website: ' + webUrl;
       if (window.GokuApp && typeof window.GokuApp.shareApp === 'function') {
         try { window.GokuApp.shareApp(shareTitle, shareText); closeSettings(); return; } catch (e) {}
       }
       if (navigator.share) {
-        navigator.share({ title: shareTitle, text: '🎬 GokuStark — Free 4K & HD Movies App! ⚡ Fast Telegram downloads & latest releases.', url: apkUrl }).catch(function () {});
+        navigator.share({ title: shareTitle, text: '🎬 GokuStark — Free 4K & HD Movies App! ⚡ Fast Telegram downloads & latest releases.\n🌐 Website: ' + webUrl, url: apkUrl }).catch(function () {});
         closeSettings();
         return;
       }
